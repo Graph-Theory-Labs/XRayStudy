@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "about": "Anatomical landmarks marked by hand in stage 2. Shared by the annotation app and the Python pipeline. Contains no personal data.",
+  "confidence_levels": {
+    "sure": { "key": "1", "sigma_mm": 0.75, "label": "Sure", "hint": "Clearly visible, placed within about a millimetre" },
+    "approx": { "key": "2", "sigma_mm": 2.0, "label": "Approximate", "hint": "Visible but blurry or partly hidden by other bones" },
+    "guess": { "key": "3", "sigma_mm": 5.0, "label": "Rough guess", "hint": "Mostly hidden; placed from the surrounding shapes" }
+  },
+  "views": ["foot-ap", "foot-oblique", "foot-lateral", "ankle-ap", "ankle-oblique", "ankle-lateral"],
+  "rigid_groups": {
+    "leg": { "label": "Shin bones (tibia and fibula)", "color": "#ff8a3d" },
+    "talus": { "label": "Ankle bone (talus)", "color": "#ffd23d" },
+    "calcaneus": { "label": "Heel bone (calcaneus)", "color": "#7ddc4a" },
+    "navicular": { "label": "Navicular", "color": "#3dd6c4" },
+    "cuboid": { "label": "Cuboid", "color": "#3da5ff" },
+    "mt1": { "label": "1st metatarsal", "color": "#8f7dff" },
+    "mt2": { "label": "2nd metatarsal", "color": "#c77dff" },
+    "mt3": { "label": "3rd metatarsal", "color": "#ff7dd8" },
+    "mt4": { "label": "4th metatarsal", "color": "#ff7d9b" },
+    "mt5": { "label": "5th metatarsal", "color": "#ff5c5c" },
+    "sesamoids": { "label": "Sesamoids", "color": "#b0b0b0" },
+    "hallux": { "label": "Big toe", "color": "#e0e0e0" }
+  },
+  "points": [
+    {
+      "id": "med_malleolus_tip", "group": "leg", "name": "Inner ankle tip",
+      "description": "Lowest point of the shin bone's bump on the inner side of the ankle (medial malleolus).",
+      "views": ["ankle-ap", "ankle-oblique", "ankle-lateral", "foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "lat_malleolus_tip", "group": "leg", "name": "Outer ankle tip",
+      "description": "Lowest point of the thinner leg bone (fibula) on the outer side of the ankle (lateral malleolus).",
+      "views": ["ankle-ap", "ankle-oblique", "ankle-lateral", "foot-ap", "foot-oblique", "foot-lateral"]
+    },
+    {
+      "id": "tibia_plafond_mid", "group": "leg", "name": "Middle of the shin bone's ankle surface",
+      "description": "Midpoint of the joint surface at the bottom of the shin bone, where it sits on the ankle bone (tibial plafond).",
+      "views": ["ankle-ap", "ankle-oblique", "ankle-lateral"]
+    },
+    {
+      "id": "tibia_plafond_front", "group": "leg", "name": "Front lip of the shin bone",
+      "description": "Front edge of the shin bone's ankle joint surface, seen from the side (anterior lip of the plafond).",
+      "views": ["ankle-lateral", "foot-lateral"]
+    },
+    {
+      "id": "tibia_plafond_back", "group": "leg", "name": "Back lip of the shin bone",
+      "description": "Back edge of the shin bone's ankle joint surface, seen from the side (posterior malleolus).",
+      "views": ["ankle-lateral", "foot-lateral"]
+    },
+    {
+      "id": "talus_dome_top", "group": "talus", "name": "Top of the ankle bone's dome",
+      "description": "Highest point of the rounded top of the talus, the bone directly under the shin bone.",
+      "views": ["ankle-ap", "ankle-oblique", "ankle-lateral", "foot-lateral"]
+    },
+    {
+      "id": "talus_lateral_process", "group": "talus", "name": "Outer point of the ankle bone",
+      "description": "Tip of the small wedge on the outer side of the talus, just below the outer ankle tip (lateral process).",
+      "views": ["ankle-ap", "ankle-oblique", "ankle-lateral"]
+    },
+    {
+      "id": "talus_head_front", "group": "talus", "name": "Front of the ankle bone's head",
+      "description": "Most forward point of the rounded front end of the talus, where it meets the navicular.",
+      "views": ["foot-ap", "foot-oblique", "foot-lateral", "ankle-lateral"]
+    },
+    {
+      "id": "talus_posterior_process", "group": "talus", "name": "Back point of the ankle bone",
+      "description": "Tip of the small backward-pointing projection at the back of the talus.",
+      "views": ["ankle-lateral", "foot-lateral"]
+    },
+    {
+      "id": "calc_back", "group": "calcaneus", "name": "Back of the heel bone",
+      "description": "Most backward point of the heel bone (calcaneus).",
+      "views": ["ankle-lateral", "foot-lateral"]
+    },
+    {
+      "id": "calc_bottom", "group": "calcaneus", "name": "Bottom of the heel bone",
+      "description": "Lowest point of the heel bone, where the heel rests on the ground (tuberosity, medial process).",
+      "views": ["ankle-lateral", "foot-lateral"]
+    },
+    {
+      "id": "calc_front_tip", "group": "calcaneus", "name": "Front tip of the heel bone",
+      "description": "Tip of the heel bone's forward projection, next to the cuboid (anterior process).",
+      "views": ["ankle-lateral", "foot-lateral", "foot-oblique"]
+    },
+    {
+      "id": "sustentaculum_tip", "group": "calcaneus", "name": "Heel-bone shelf",
+      "description": "Tip of the shelf on the inner side of the heel bone that supports the ankle bone (sustentaculum tali).",
+      "views": ["ankle-lateral", "foot-lateral"]
+    },
+    {
+      "id": "navicular_tuberosity", "group": "navicular", "name": "Inner bump of the navicular",
+      "description": "Most inward point of the boat-shaped bone in front of the ankle bone (navicular tuberosity).",
+      "views": ["foot-ap", "foot-oblique", "foot-lateral"]
+    },
+    {
+      "id": "cuboid_outer", "group": "cuboid", "name": "Outer edge of the cuboid",
+      "description": "Outermost point of the cuboid, the block-shaped bone on the outer side of the midfoot, just behind the 5th metatarsal.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "mt1_base", "group": "mt1", "name": "1st metatarsal base",
+      "description": "Centre of the back end of the big toe's long foot bone, where it meets the midfoot.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "mt1_head", "group": "mt1", "name": "1st metatarsal head",
+      "description": "Centre of the rounded front end of the big toe's long foot bone.",
+      "views": ["foot-ap", "foot-oblique", "foot-lateral"]
+    },
+    {
+      "id": "mt2_base", "group": "mt2", "name": "2nd metatarsal base",
+      "description": "Centre of the back end of the 2nd long foot bone (counting from the big toe).",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "mt2_head", "group": "mt2", "name": "2nd metatarsal head",
+      "description": "Centre of the rounded front end of the 2nd long foot bone.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "mt3_base", "group": "mt3", "name": "3rd metatarsal base",
+      "description": "Centre of the back end of the 3rd long foot bone.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "mt3_head", "group": "mt3", "name": "3rd metatarsal head",
+      "description": "Centre of the rounded front end of the 3rd long foot bone.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "mt4_base", "group": "mt4", "name": "4th metatarsal base",
+      "description": "Centre of the back end of the 4th long foot bone.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "mt4_head", "group": "mt4", "name": "4th metatarsal head",
+      "description": "Centre of the rounded front end of the 4th long foot bone.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "mt5_base", "group": "mt5", "name": "5th metatarsal base",
+      "description": "Centre of the back end of the little toe's long foot bone.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "mt5_head", "group": "mt5", "name": "5th metatarsal head",
+      "description": "Centre of the rounded front end of the little toe's long foot bone.",
+      "views": ["foot-ap", "foot-oblique", "foot-lateral"]
+    },
+    {
+      "id": "mt5_tuberosity", "group": "mt5", "name": "Outer bump of the 5th metatarsal",
+      "description": "Tip of the bump on the outer edge of the little toe's long foot bone, at its back end (tuberosity).",
+      "views": ["foot-ap", "foot-oblique", "foot-lateral", "ankle-oblique", "ankle-lateral"]
+    },
+    {
+      "id": "sesamoid_inner", "group": "sesamoids", "name": "Inner sesamoid",
+      "description": "Centre of the inner of the two small round bones under the front end of the big toe's long foot bone.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "sesamoid_outer", "group": "sesamoids", "name": "Outer sesamoid",
+      "description": "Centre of the outer of the two small round bones under the front end of the big toe's long foot bone.",
+      "views": ["foot-ap", "foot-oblique"]
+    },
+    {
+      "id": "hallux_tip", "group": "hallux", "name": "Tip of the big toe bone",
+      "description": "Front tip of the big toe's end bone (distal phalanx).",
+      "views": ["foot-ap", "foot-oblique", "foot-lateral"]
+    }
+  ],
+  "lines": [
+    {
+      "id": "tibia_axis", "group": "leg", "name": "Shin bone axis",
+      "description": "Two points along the middle of the shin bone's shaft, as far apart as the image allows.",
+      "views": ["ankle-ap", "ankle-oblique", "ankle-lateral", "foot-ap", "foot-oblique", "foot-lateral"]
+    },
+    {
+      "id": "fibula_axis", "group": "leg", "name": "Fibula axis",
+      "description": "Two points along the middle of the thinner leg bone's shaft, as far apart as the image allows.",
+      "views": ["ankle-ap", "ankle-oblique", "ankle-lateral", "foot-ap", "foot-oblique"]
+    }
+  ]
+}

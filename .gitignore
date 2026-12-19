@@ -1,0 +1,25 @@
+# X-rays, scans and everything made from them: personal health data. Never commit these.
+/scans/
+/data/
+*.dcm
+*.nii
+*.nii.gz
+*.tif
+*.tiff
+*.npz
+*.glb
+*.pt
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+
+# macOS
+.DS_Store

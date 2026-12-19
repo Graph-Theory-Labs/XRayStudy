@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata in this file."
+title: Bones
+type: software
+authors:
+  - family-names: Duran
+    given-names: Matt
+abstract: "Fits a CT bone atlas to plain foot and ankle X-rays, and trains a landmark detector on X-rays simulated from CT."
+repository-code: "https://github.com/Graph-Theory-Labs/XRayStudy"
+url: "https://graphtheorylabs.com/lab/bones/"
+license: MIT
+version: "0.1.0"
+references:
+  - type: data
+    title: "vsd-feet-seg"
+    authors:
+      - name: BoneHub
+    doi: "10.57967/hf/10470"
+    url: "https://huggingface.co/datasets/BoneHub/vsd-feet-seg"
+    license: CC-BY-NC-SA-4.0
+  - type: article
+    authors:
+      - family-names: Fischer
+        given-names: "Maximilian C. M."
+    title: "Database of segmentations and surface models of bones of the entire lower body created from cadaver CT scans"
+    journal: "Scientific Data"
+    volume: 10
+    start: "763"
+    year: 2023
+    doi: "10.1038/s41597-023-02669-z"
