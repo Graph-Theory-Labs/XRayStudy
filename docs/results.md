@@ -28,8 +28,8 @@ leg is continued above the scan.
 
 Apart from `talus_dome_top`, retraining changed nothing measurable.
 
-The marks on the real films were placed by eye by an AI assistant and not checked by a clinician. The real-film rows therefore
-measure agreement between two unverified sources.
+The marks on the real films [aren't ground truth](../KNOWN_ISSUES.md#the-real-film-marks-arent-ground-truth), so those rows measure
+agreement, not accuracy.
 
 The detector's own uncertainty is informative. On the real films, the second version's median error is 2.0 mm for the tighter
 half of its predictions and 4.4 mm for the looser half.
@@ -67,15 +67,16 @@ real one. The score is the correlation of bone edges, where 1 is a perfect match
 
 | Mode | Side | Landmarks only | Fitted | Better in |
 |---|---|---|---|---|
-| `full`: every bone can move | Right | 0.42 | 0.37 | 0 of 6 |
-| | Left | 0.46 | 0.50 | 4 of 6 |
-| `conservative`: bones stay where the landmarks put them | Right | 0.42 | 0.45 | 5 of 6 |
-| | Left | 0.46 | 0.49 | 4 of 6 |
+| `full`: every bone can move | Right | 0.46 | 0.44 | 3 of 6 |
+| | Left | 0.51 | 0.56 | 4 of 6 |
+| `conservative`: bones stay where the landmarks put them | Right | 0.46 | 0.47 | 3 of 6 |
+| | Left | 0.51 | 0.51 | 3 of 6 |
 
-The full mode overfits, so `conservative` is the default. On all six views at once, it raises the correlation from 0.24 to 0.48 on
-the right and from 0.26 to 0.53 on the left.
+**Neither mode reliably predicts an unseen view better than the landmarks alone.** The full mode changes a view's score by up to
+0.13, in either direction. The conservative mode changes it by less than 0.03, so it is the default.
 
-These runs came before the new `talus_dome_top` rule and before shape modes were made to keep each bone's volume.
+On the views it was fitted to, the conservative mode raises the correlation from 0.24 to 0.49 on the right and from 0.26 to 0.55 on
+the left.
 
 ## Fit compared with CT: one ankle
 

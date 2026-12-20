@@ -21,7 +21,7 @@ This repository contains the Python pipeline and the React and WebGPU app that s
 |---|---|
 | Landmark detector on 576 held-out simulated films | 1.8 mm median error, 90% within 5 mm |
 | Landmark detector on 12 real films, 107 landmarks | 3.1 mm median from marks placed by eye, 71% within 5 mm |
-| Fit on five X-rays, tested on the sixth | Better than landmarks alone in 9 of 12 cases |
+| Fit on five X-rays, tested on the sixth | No better than landmarks alone: closer in 6 of 12 cases |
 | Fit on ten other people's ankles, compared with CT | No better than the average bone: closer in 8 of 30 comparisons |
 
 The twelve real films are of one person. The marks they are scored against were placed by an AI assistant and not checked

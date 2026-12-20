@@ -6,9 +6,15 @@ Known defects, limitations and unverified parts of Bones 0.1.0. The numbers come
 
 ### The fit doesn't beat the average bone on other people's films
 
-On ten ankles with both X-rays and CT, the fitted bone was closer to the CT than the plain atlas average in 8 of 30
-comparisons. The remaining error is size. Those films record no source or detector distance, so a larger foot close to the
-detector and a smaller foot further away cast the same shadow.
+On ten ankles with both X-rays and CT, the plain atlas average was usually closer to the CT than the fitted bone. The
+remaining error is size. Those films record no source or detector distance, so a larger foot close to the detector and a
+smaller foot further away cast the same shadow.
+
+### The fit doesn't predict an unseen X-ray better than the landmarks
+
+Fitted to five of a side's six films and tested on the sixth, the default mode matched the unseen film better than landmark
+placement alone in 6 of 12 cases, with almost the same average score. The match improves on the films used for fitting, so that
+improvement alone says little.
 
 ### A better image match doesn't mean a closer bone
 
@@ -39,7 +45,7 @@ offset between the detector and a mark can mean that either one is wrong.
 ## Pipeline
 
 - **Stage 1 reads one Fujifilm system's files.** It takes the body part and side from the exam name and the view from the
-  processing description. Two private header fields are interpreted by observation, and the contrast curve is an estimate, uncertain by
+  processing description. One private header field is interpreted by observation, and the contrast curve is an estimate, uncertain by
   about 30%.
 - **There is no tool for placing landmarks by hand.** The app shows marks but can't edit them. Use `bones-detect annotate`, or
   write `data/stage2/annotations.json` in the [documented format](docs/pipeline.md#stage-2-landmarks).
@@ -52,7 +58,5 @@ offset between the detector and a mark can mean that either one is wrong.
 
 ## Not yet verified
 
-- The held-out test of the fit was run before two later changes: a new rule for `talus_dome_top`, and shape modes that keep
-  each bone's volume. It hasn't been rerun.
 - The test on ten other people used the first detector, not the current one.
 - The app has been tested in Chromium. Safari on iOS has workarounds in the code but no recent test.
