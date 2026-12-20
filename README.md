@@ -6,7 +6,7 @@ the training films for a detector that finds bone landmarks on a real film.
 
 This repository contains the Python pipeline and the React and WebGPU app that shows its results.
 
-[Live demo](https://mattduran.dev/bones/) |
+[Live demo](https://graphtheorylabs.com/bones/) |
 [Write-up](https://graphtheorylabs.com/lab/bones/synthetic-x-rays/) |
 [Pipeline](docs/pipeline.md) |
 [Results](docs/results.md) |

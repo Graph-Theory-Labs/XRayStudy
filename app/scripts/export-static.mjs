@@ -3,6 +3,8 @@
  * Writes the data the app fetches as plain files, for the static build (npm run build:static).
  * Each dev-server route /api/<route> becomes <out>/data/<dataFile(route)>, with the same bytes.
  * The result holds the X-rays themselves, so whoever can open it can download them.
+ *
+ * --project names another folder to read catalog/ and data/ from, instead of this repository.
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -11,13 +13,13 @@ import { parseArgs } from 'node:util'
 import { dataHandler } from '../dev-server/bonesData.ts'
 import { dataFile } from '../src/lib/dataFiles.ts'
 
-const { values } = parseArgs({ options: { out: { type: 'string' } } })
+const { values } = parseArgs({ options: { out: { type: 'string' }, project: { type: 'string' } } })
 if (!values.out) {
-  console.error('usage: export-static.mjs --out <the static build, e.g. dist>')
+  console.error('usage: export-static.mjs --out <the static build, e.g. dist> [--project <folder>]')
   process.exit(2)
 }
 const dataDir = path.join(path.resolve(values.out), 'data')
-const handler = dataHandler(fileURLToPath(new URL('../..', import.meta.url)))
+const handler = dataHandler(path.resolve(values.project ?? fileURLToPath(new URL('../..', import.meta.url))))
 
 /** GET /api/<route> from the dev server's handler: status, content type and body. */
 function get(route) {
