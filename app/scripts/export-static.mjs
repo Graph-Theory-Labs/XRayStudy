@@ -9,7 +9,7 @@
  * Only what the client fetches is written. The atlas mean foot and the CT template are served
  * in dev but aren't fetched by the app, so they stay out.
  *
- * The bytes come from the dev plugin's own handler (server/bonesData.ts, loaded through
+ * The bytes come from the dev plugin's own handler (dev-server/bonesData.ts, loaded through
  * vite.config.ts and called once per route with a GET). So this copies no route logic, and
  * the files are exactly what the dev server sends. Each file's extension is checked against
  * the content type the plugin sends, so a host that types files by extension serves them

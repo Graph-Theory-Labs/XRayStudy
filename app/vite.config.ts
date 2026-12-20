@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { bonesData } from './server/bonesData.ts'
+import { bonesData } from './dev-server/bonesData.ts'
 
 const projectRoot = fileURLToPath(new URL('..', import.meta.url))
 

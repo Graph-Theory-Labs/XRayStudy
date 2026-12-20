@@ -23,7 +23,7 @@
  *                                (trimCameraViews, src/verify/cameraViewsData.ts)
  * GET  /api/camera-views/<name>.png
  *                                a 256-pixel greyscale copy of one X-ray, as taken (not mirrored), for its
- *                                film in that view (server/xrayThumbnail.ts); name must be in the manifest
+ *                                film in that view (dev-server/xrayThumbnail.ts); name must be in the manifest
  *
  * Only files named in the stage 1 manifest are served. Nothing leaves this machine.
  */

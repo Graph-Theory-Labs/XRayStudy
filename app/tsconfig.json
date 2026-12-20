@@ -23,7 +23,7 @@
   },
   "include": [
     "src",
-    "server",
+    "dev-server",
     "vite.config.ts"
   ]
 }

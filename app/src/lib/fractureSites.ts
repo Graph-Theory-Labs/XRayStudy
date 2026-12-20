@@ -4,7 +4,7 @@
  *
  * That file is personal health data and can hold free-text notes, so it is never served or
  * exported whole. The dev route
- * (GET /api/fracture-sites in server/bonesData.ts) sends trimFractureFindings() of it, and the
+ * (GET /api/fracture-sites in dev-server/bonesData.ts) sends trimFractureFindings() of it, and the
  * static export (scripts/export-static.mjs) writes exactly what that route sends. So the dev
  * server and the public copy hold the same fields, and only these:
  *

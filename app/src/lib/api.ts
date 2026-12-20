@@ -6,7 +6,7 @@ import type { AnnotationsDoc, Catalog, ImageInfo, RawImage } from './types'
 /**
  * The address of a data `route` (no leading slash), such as 'catalog' or 'fit/left_foot.glb'.
  *
- * - On the dev server it is /api/<route>, answered by server/bonesData.ts.
+ * - On the dev server it is /api/<route>, answered by dev-server/bonesData.ts.
  * - In the static build (npm run build:static) it is a plain file under <base>data/, written by
  *   scripts/export-static.mjs and named by dataFile().
  */

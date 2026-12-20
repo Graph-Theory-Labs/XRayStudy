@@ -2,7 +2,7 @@
  * Where each X-ray was taken from: the subset of data/stage3/geometry.json the "camera views"
  * 3D section draws, already turned into the fitted model's glTF frame.
  *
- * Served at /api/camera-views (server/bonesData.ts) and exported as data/camera-views.json
+ * Served at /api/camera-views (dev-server/bonesData.ts) and exported as data/camera-views.json
  * (scripts/export-static.mjs). Plain TypeScript with no imports, so the dev server can load it.
  *
  * Frames:
