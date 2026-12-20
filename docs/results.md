@@ -57,7 +57,7 @@ Stage 3 was tested on 20 simulated people, 40 sides, using the sizes and field c
 | Foot rotation between shots | 4.2° | 10.8° | 87% | 98% |
 | Landmark position in 3D | 3.2 mm | 6.8 mm | 98% | 100% |
 
-The error bars are cautious: honest ones would cover 68% of errors within 1σ. The test makes the same assumptions as the
+The error bars are cautious: exact ones would cover 68% of errors within 1σ. The test makes the same assumptions as the
 solver, so real landmarks will do worse.
 
 ## Fit on held-out views

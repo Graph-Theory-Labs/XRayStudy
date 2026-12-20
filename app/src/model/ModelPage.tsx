@@ -82,7 +82,7 @@ export default function ModelPage() {
             id: f.id,
             kind: f.bone === 'mt5' ? 'ring' : 'spot',
             label: `Fracture: ${f.label}`,
-            centre: f.centre_gltf,
+            center: f.center_gltf,
             axis: f.axis_gltf,
             radius: f.radius_m,
           }))
@@ -103,7 +103,7 @@ export default function ModelPage() {
 
   const focusFracture = (f: Fracture) => {
     setSelected(`fracture:${f.id}`)
-    viewerRef.current?.focusOn(f.centre_gltf, f.zoom_distance_m ?? (f.bone === 'mt5' ? 0.075 : 0.05), f.axis_gltf, f.view_dir_gltf)
+    viewerRef.current?.focusOn(f.center_gltf, f.zoom_distance_m ?? (f.bone === 'mt5' ? 0.075 : 0.05), f.axis_gltf, f.view_dir_gltf)
   }
 
   const fracture = selected?.startsWith('fracture:') ? sideFractures.find((f) => `fracture:${f.id}` === selected) : undefined

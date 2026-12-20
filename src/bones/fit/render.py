@@ -4,7 +4,7 @@ Each bone is a signed distance field (mean shape + shape modes) and a density ma
 units, on its own grid. For every detector pixel a ray is traced from the X-ray source; points
 along it are mapped into each bone's grid, where the bone's extra attenuation over soft tissue
 (proportional to its Hounsfield value, inside a softened surface) is summed. Soft tissue is not
-modelled: the fit compares high-pass filtered images, where bone edges dominate.
+modeled: the fit compares high-pass filtered images, where bone edges dominate.
 
 Pose chain for a point P in camera coordinates:
     leg      = R_cam^T (P - t_cam)
@@ -51,9 +51,9 @@ class AtlasBone:
     shape: tuple[int, int, int]
     A: torch.Tensor  # mean placement: body = A q + b
     b: torch.Tensor
-    centre: torch.Tensor  # bone centre in body coordinates (mean placement)
+    center: torch.Tensor  # bone center in body coordinates (mean placement)
     corners: torch.Tensor  # (8, 3) grid corners in body coordinates (mean placement)
-    keep_volume: bool = True  # shape modes change shape only; False = as older saved fits
+    keep_volume: bool = True  # shape modes change shape only, not size
 
     def sdf(self, coeffs: torch.Tensor | None) -> torch.Tensor:
         """Signed distance grid for these mode coefficients (standard deviations).
@@ -94,21 +94,21 @@ def load_bones(atlas: Path, device: str = "cuda", n_modes: int = N_MODES, names:
         A, b = z["pose_rotation"].astype(np.float32), z["pose_translation"].astype(np.float32)
         sdf = z["mean_sdf"].astype(np.float32)
         inside = np.argwhere(sdf < 0)
-        centre = A @ (origin + inside.mean(0) * spacing) + b
+        center = A @ (origin + inside.mean(0) * spacing) + b
         ext = (np.array(shape) - 1) * spacing
         corners = np.array([[i, j, k] for i in (0, 1) for j in (0, 1) for k in (0, 1)], np.float32) * ext + origin
         t = lambda a: torch.as_tensor(a, device=device)
         out[name] = AtlasBone(
             name=name, is_leg=name in LEG_BONES, sdf_mean=t(sdf), modes=t(z["modes"][:n_modes].astype(np.float32)),
             mode_std=t(z["mode_std"][:n_modes].astype(np.float32)), hu=t(hu)[None, None], origin=t(origin),
-            spacing=spacing, shape=shape, A=t(A), b=t(b), centre=t(centre.astype(np.float32)),
+            spacing=spacing, shape=shape, A=t(A), b=t(b), center=t(center.astype(np.float32)),
             corners=t((corners @ A.T + b).astype(np.float32)),
         )
     return out
 
 
 def _grid_norm(q: torch.Tensor, bone: AtlasBone) -> torch.Tensor:
-    """Grid coordinates (mm) -> grid_sample's normalised (z, y, x) order for an (X, Y, Z) volume."""
+    """Grid coordinates (mm) -> grid_sample's normalized (z, y, x) order for an (X, Y, Z) volume."""
     idx = (q - bone.origin) / bone.spacing
     n = torch.tensor(bone.shape, device=q.device, dtype=q.dtype) - 1
     norm = 2 * idx / n - 1
@@ -116,14 +116,14 @@ def _grid_norm(q: torch.Tensor, bone: AtlasBone) -> torch.Tensor:
 
 
 def bone_to_grid(points_body: torch.Tensor, bone: AtlasBone, scale: torch.Tensor, r_b: torch.Tensor, t_b: torch.Tensor) -> torch.Tensor:
-    """Inverse of body = R_b (s (A q + b) - s c) + s c + t_b: the bone turns about its own scaled centre."""
-    c = bone.centre * scale
+    """Inverse of body = R_b (s (A q + b) - s c) + s c + t_b: the bone turns about its own scaled center."""
+    c = bone.center * scale
     local = (points_body - c - t_b) @ r_b + c  # R_b^T (x - c - t) + c
     return ((local / scale) - bone.b) @ bone.A  # A^T (. / s - b)
 
 
 def grid_to_body(q: torch.Tensor, bone: AtlasBone, scale: torch.Tensor, r_b: torch.Tensor, t_b: torch.Tensor) -> torch.Tensor:
-    c = bone.centre * scale
+    c = bone.center * scale
     x = (q @ bone.A.T + bone.b) * scale
     return (x - c) @ r_b.T + c + t_b
 
@@ -183,7 +183,7 @@ def render_view(
             acc = acc.index_add(0, sel, mu)
         per_ray = acc.reshape(d.shape[0], zs.shape[0]).sum(1) * seg[start : start + chunk]
         total = total.index_copy(0, torch.arange(start, start + d.shape[0], device=device), per_ray)
-        # Rays through the leg above the modelled part (where the real tibia/fibula continue).
+        # Rays through the leg above the modeled part (where the real tibia/fibula continue).
         legz = leg.reshape(d.shape[0], zs.shape[0], 3)
         near_axis = (legz[..., 2] > leg_limit_mm) & (legz[..., 0].abs() < 45) & (legz[..., 1].abs() < 40)
         upper[start : start + d.shape[0]] = near_axis.any(1)

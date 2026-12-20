@@ -12,16 +12,16 @@ import { type CameraView } from './cameraViewsData'
 import { viewLabel } from '../model/fitData'
 
 /** Films of ankle X-rays are blue, foot X-rays amber. */
-export const FILM_COLOURS = { leg: '#4da3ff', foot: '#f0a840' } as const
+export const FILM_COLORS = { leg: '#4da3ff', foot: '#f0a840' } as const
 
-const FILM_LONG_SIDE = 0.075 // metres
-const MIN_DISTANCE = 0.15 // film centre from the beam's closest approach to the model's centre
+const FILM_LONG_SIDE = 0.075 // meters
+const MIN_DISTANCE = 0.15 // film center from the beam's closest approach to the model's center
 const CLEARANCE = 0.045 // beyond the model's bounding box
 const DEG = Math.PI / 180
 
 interface Film {
   view: CameraView
-  colour: THREE.Color
+  color: THREE.Color
   /** Everything belonging to this film, for picking and fading. */
   parts: THREE.Mesh[]
   image: THREE.Mesh
@@ -30,9 +30,9 @@ interface Film {
   labelCanvas: HTMLCanvasElement
   labelTexture: THREE.CanvasTexture
   texture: THREE.Texture | null
-  /** Where the arrow meets the bone, the film centre, and the beam direction. */
+  /** Where the arrow meets the bone, the film center, and the beam direction. */
   tip: THREE.Vector3
-  centre: THREE.Vector3
+  center: THREE.Vector3
   beam: THREE.Vector3
 }
 
@@ -54,27 +54,27 @@ export class FilmScene {
   constructor(views: CameraView[], model: THREE.Object3D, textureUrl: (name: string) => string) {
     model.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(model)
-    const centre = box.getCenter(new THREE.Vector3())
+    const center = box.getCenter(new THREE.Vector3())
     const meshes: THREE.Object3D[] = []
     model.traverse((o) => (o as THREE.Mesh).isMesh && meshes.push(o))
     const ray = new THREE.Raycaster()
     const loader = new THREE.TextureLoader()
 
     for (const view of views) {
-      const colour = new THREE.Color(FILM_COLOURS[view.body])
+      const color = new THREE.Color(FILM_COLORS[view.body])
       const beam = v3(view.beam).normalize()
       const source = v3(view.source)
-      // The central ray's closest approach to the model's centre.
-      const aim = source.clone().addScaledVector(beam, centre.clone().sub(source).dot(beam))
+      // The central ray's closest approach to the model's center.
+      const aim = source.clone().addScaledVector(beam, center.clone().sub(source).dot(beam))
       // Back toward the source until clear of the model.
       const d = Math.max(MIN_DISTANCE, exitDistance(box, aim, beam.clone().negate()) + CLEARANCE)
-      const filmCentre = aim.clone().addScaledVector(beam, -d)
+      const filmCenter = aim.clone().addScaledVector(beam, -d)
 
       // Film plane: local +x = image right, +y = image up, +z toward the source.
       const right = v3(view.right).normalize()
       const up = v3(view.down).normalize().negate()
       const g = new THREE.Group()
-      g.position.copy(filmCentre)
+      g.position.copy(filmCenter)
       g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, beam.clone().negate()))
       const w = view.aspect >= 1 ? FILM_LONG_SIDE : FILM_LONG_SIDE * view.aspect
       const h = view.aspect >= 1 ? FILM_LONG_SIDE / view.aspect : FILM_LONG_SIDE
@@ -90,26 +90,26 @@ export class FilmScene {
       outline.holes.push(hole)
       const frame = new THREE.Mesh(
         new THREE.ShapeGeometry(outline),
-        new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }),
       )
       g.add(image, frame)
 
       // The arrow: from the film along the beam to the first bone it meets.
-      ray.set(filmCentre, beam)
+      ray.set(filmCenter, beam)
       const hit = ray.intersectObjects(meshes, false)[0]
       const reach = hit ? hit.distance - 0.002 : d
-      const tip = filmCentre.clone().addScaledVector(beam, reach)
+      const tip = filmCenter.clone().addScaledVector(beam, reach)
       const headLen = 0.013
       const shaft = new THREE.Mesh(
         new THREE.CylinderGeometry(0.0011, 0.0011, Math.max(0.001, reach - headLen), 10),
-        new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.9 }),
+        new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.9 }),
       )
       const along = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), beam)
       shaft.quaternion.copy(along)
-      shaft.position.copy(filmCentre).addScaledVector(beam, (reach - headLen) / 2)
+      shaft.position.copy(filmCenter).addScaledVector(beam, (reach - headLen) / 2)
       const head = new THREE.Mesh(
         new THREE.ConeGeometry(0.0042, headLen, 18),
-        new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.9 }),
+        new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.9 }),
       )
       head.quaternion.copy(along)
       head.position.copy(tip).addScaledVector(beam, -headLen / 2)
@@ -123,15 +123,15 @@ export class FilmScene {
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture, transparent: true, depthWrite: false }))
       label.scale.set(0.07, 0.07 * (72 / 320), 1)
       // Over the image's top edge.
-      label.position.copy(filmCentre).addScaledVector(up, h / 2 + 0.013)
+      label.position.copy(filmCenter).addScaledVector(up, h / 2 + 0.013)
       label.renderOrder = 5
 
       const tag = { kind: 'film', name: view.name }
       for (const m of [image, frame, shaft, head, label]) m.userData = tag
       this.group.add(g, shaft, head, label)
       const film: Film = {
-        view, colour, parts: [image, frame, shaft, head], image, frame, label, labelCanvas, labelTexture,
-        texture: null, tip, centre: filmCentre, beam,
+        view, color, parts: [image, frame, shaft, head], image, frame, label, labelCanvas, labelTexture,
+        texture: null, tip, center: filmCenter, beam,
       }
       this.films.push(film)
       loader.load(textureUrl(view.name), (tex) => {
@@ -236,7 +236,7 @@ export class FilmScene {
     this.clearCone()
     const f = this.films.find((x) => x.view.name === this.selected)
     if (!f) return
-    const len = f.centre.distanceTo(f.tip)
+    const len = f.center.distanceTo(f.tip)
     const ea = v3(f.view.angleSwing).multiplyScalar(Math.tan(f.view.angle.sigma * DEG))
     const et = v3(f.view.tiltSwing).multiplyScalar(Math.tan(f.view.tilt.sigma * DEG))
     const n = 48
@@ -256,9 +256,9 @@ export class FilmScene {
     geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     const g = new THREE.Group()
     g.add(
-      new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ color: f.colour, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })),
+      new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ color: f.color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })),
       // WebGPU has no LineLoop: close the ring by hand.
-      new THREE.Line(new THREE.BufferGeometry().setFromPoints([...ring, ring[0]]), new THREE.LineBasicMaterial({ color: f.colour, transparent: true, opacity: 0.8 })),
+      new THREE.Line(new THREE.BufferGeometry().setFromPoints([...ring, ring[0]]), new THREE.LineBasicMaterial({ color: f.color, transparent: true, opacity: 0.8 })),
     )
     this.cone = g
     this.group.add(g)
@@ -285,8 +285,8 @@ function drawLabel(f: Film, strong: boolean): void {
   ctx.font = `${strong ? 700 : 600} 34px system-ui, -apple-system, 'Segoe UI', sans-serif`
   const tw = Math.min(c.width - 8, ctx.measureText(text).width + 28)
   const x = (c.width - tw) / 2
-  ctx.fillStyle = strong ? `#${f.colour.getHexString()}` : 'rgba(15, 18, 22, 0.82)'
-  ctx.strokeStyle = `#${f.colour.getHexString()}`
+  ctx.fillStyle = strong ? `#${f.color.getHexString()}` : 'rgba(15, 18, 22, 0.82)'
+  ctx.strokeStyle = `#${f.color.getHexString()}`
   ctx.lineWidth = 3
   ctx.beginPath()
   ctx.roundRect(x, 8, tw, c.height - 16, 12)

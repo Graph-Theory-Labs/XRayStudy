@@ -23,7 +23,7 @@ import type { ImageInfo } from '../lib/types'
 
 /** The fit's pixel size (load_side(side, 2.0) in src/bones/fit/cli.py). */
 const FIT_PIXEL_MM = 2.0
-/** The model's colour: the green the fit uses for simulated edges. */
+/** The model's color: the green the fit uses for simulated edges. */
 export const MODEL_GREEN = 'rgb(64, 240, 140)'
 const GREEN: [number, number, number] = [64, 240, 140]
 /** Opacity of the model inside, and outside, the area the fit compares. */

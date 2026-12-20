@@ -129,7 +129,7 @@ Fractures traced on the X-rays can be cut into the fitted bones and shown in red
 | `id` | Any name that contains `mt5` or `talus`, the two bones supported |
 | `side`, `bone`, `label`, `confidence`, `part_of_bone` | Shown in the app |
 | `views.<image>.visible` | `true`, `false` or `"uncertain"` |
-| `views.<image>.centre_px`, `uncertainty_mm` | The break's position, needed on two or more views |
+| `views.<image>.center_px`, `uncertainty_mm` | The break's position, needed on two or more views |
 | `views.<image>.polyline_px` | The break's line, needed on two views for the 5th metatarsal |
 | `views.<image>.second_polyline_px`, `lines_meet_px` | A second break that meets the first. Optional |
 

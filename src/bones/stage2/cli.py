@@ -1,8 +1,8 @@
-"""Stage 2: check the hand-placed landmarks and write the observations for stage 3.
+"""Stage 2: check the marked landmarks and write the observations for stage 3.
 
 Usage: ``uv run bones-stage2 [--annotations data/stage2/annotations.json] [--out data/stage2/landmarks.json]``
 
-Landmarks are placed in the annotation app: ``cd app && npm run dev``.
+``bones-detect annotate`` writes the marks. docs/pipeline.md gives the format, for marks from elsewhere.
 """
 
 from __future__ import annotations

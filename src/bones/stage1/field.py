@@ -6,7 +6,7 @@ remain just inside it. This module fits a rotated rectangle to the mask edge, me
 how far each side's unexposed wedge reaches, and returns a mask of pixels that are safe
 to use.
 
-Coordinates: x is the column, y is the row, origin at the centre of the top-left pixel.
+Coordinates: x is the column, y is the row, origin at the center of the top-left pixel.
 """
 
 from __future__ import annotations
@@ -29,7 +29,6 @@ class FieldResult:
     size_px: tuple[float, float]  # width, height along the field's own axes
     clipped: dict[str, bool]
     wedge_px: dict[str, float]
-    fuji_mask: np.ndarray
     valid: np.ndarray
     notes: list[str] = field(default_factory=list)
 
@@ -169,7 +168,6 @@ def detect_field(a: np.ndarray, margin_px: int = 12, wedge_threshold: int = 2000
         size_px=(float(u1 - u0), float(v1 - v0)),
         clipped=clipped,
         wedge_px=wedge,
-        fuji_mask=fuji,
         valid=valid,
         notes=notes,
     )

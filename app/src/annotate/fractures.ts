@@ -17,13 +17,13 @@ export function stateOf(v: FractureSiteView | undefined): FractureState | null {
   if (!v) return null
   if (v.visible === true) return 'seen'
   if (v.visible === 'uncertain') return 'possible'
-  return v.predicted_centre_px ? 'predicted' : 'hidden'
+  return v.predicted_center_px ? 'predicted' : 'hidden'
 }
 
 /** What to draw for a fracture on one X-ray, in image pixels. */
 export interface FractureShape {
   state: 'seen' | 'possible' | 'predicted'
-  centre: Vec2
+  center: Vec2
   /** The break very probably lies inside this radius: the drawn site plus its uncertainty. */
   ring: number
   /** The break lines across the bone: one, or two where a second break leaves the first. */
@@ -38,18 +38,18 @@ export function shapeOf(v: FractureSiteView | undefined, spacingMm: number): Fra
   if (!v || !state || state === 'hidden') return null
   if (state === 'predicted') {
     const ring = v.prediction_uncertainty_px ?? (v.prediction_uncertainty_mm ?? 5) / spacingMm
-    return { state, centre: v.predicted_centre_px!, ring }
+    return { state, center: v.predicted_center_px!, ring }
   }
   const lines = [v.polyline_px, v.second_polyline_px].filter((l): l is Vec2[] => !!l)
   const line = lines[0]
-  const centre: Vec2 | undefined =
-    v.centre_px ?? (line ? [line.reduce((a, p) => a + p[0], 0) / line.length, line.reduce((a, p) => a + p[1], 0) / line.length] : undefined)
-  if (!centre) return null
+  const center: Vec2 | undefined =
+    v.center_px ?? (line ? [line.reduce((a, p) => a + p[0], 0) / line.length, line.reduce((a, p) => a + p[1], 0) / line.length] : undefined)
+  if (!center) return null
   let reach = 0
-  for (const [x, y] of lines.flat()) reach = Math.max(reach, Math.hypot(x - centre[0], y - centre[1]))
+  for (const [x, y] of lines.flat()) reach = Math.max(reach, Math.hypot(x - center[0], y - center[1]))
   if (v.extent_px) reach = Math.max(reach, v.extent_px.rx, v.extent_px.ry)
   const u = (v.uncertainty_mm ?? 3) / spacingMm
-  return { state, centre, ring: reach + u, lines: lines.length ? lines : undefined, lineUncertainty: lines.length ? u : undefined, extent: v.extent_px }
+  return { state, center, ring: reach + u, lines: lines.length ? lines : undefined, lineUncertainty: lines.length ? u : undefined, extent: v.extent_px }
 }
 
 /** A fracture as the canvas draws it on the current X-ray. */

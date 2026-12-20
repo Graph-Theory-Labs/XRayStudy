@@ -51,7 +51,6 @@ CORE_MM = 3.5  # shrink that leaves one core per bone
 BOX_HALF_MM = 45.0
 
 
-
 def config() -> dict[str, Any]:
     """What belongs to this scan and not to the method: ``talus.json`` beside the scan (docs/pipeline.md gives its format)."""
     return json.loads(CONFIG.read_text())
@@ -61,9 +60,9 @@ def config() -> dict[str, Any]:
 def fuse(ct_dir: Path = CT_DIR, sp: float = GRID_MM, half: float = BOX_HALF_MM) -> tuple[np.ndarray, np.ndarray]:
     """Average the bone series on one world-aligned RAS grid (cubic splines; -2048 padding left out)."""
     cfg = config()
-    centre = np.asarray(cfg["talus_ras"])
+    center = np.asarray(cfg["talus_ras"])
     n = int(round(2 * half / sp)) + 1
-    origin = centre - half
+    origin = center - half
     acc = np.zeros((n, n, n), np.float32)
     cnt = np.zeros((n, n, n), np.float32)
     ax = np.arange(n) * sp
@@ -147,7 +146,7 @@ def _site_zone(shape: tuple[int, ...], origin: np.ndarray, sp: float, sites: lis
 
 
 def _majority(mesh: trimesh.Trimesh, red: np.ndarray, rounds: int = 2) -> np.ndarray:
-    """Remove lone red faces and fill lone white ones, using each face's three neighbours."""
+    """Remove lone red faces and fill lone white ones, using each face's three neighbors."""
     adj = mesh.face_adjacency
     for _ in range(rounds):
         n_red = np.zeros(len(red), int)
@@ -241,7 +240,7 @@ def build(rebuild_fused: bool = False) -> dict[str, Any]:
 
 # ----- 4. place --------------------------------------------------------------------------------
 def similarity(a: np.ndarray, b: np.ndarray, scale: bool = True) -> tuple[float, np.ndarray, np.ndarray]:
-    """s, R, t minimising |s R a + t - b|² (Umeyama)."""
+    """s, R, t minimizing |s R a + t - b|² (Umeyama)."""
     ma, mb = a.mean(0), b.mean(0)
     A, B = a - ma, b - mb
     U, S, Vt = np.linalg.svd(B.T @ A / len(a))
@@ -283,7 +282,7 @@ def align(ct_verts: np.ndarray, ct_faces: np.ndarray, red: np.ndarray, fit_verts
         if best is None or rms < best[0]:
             best = (rms, s, R, t, d)
     rms, s, R, t, d = best
-    _, Rr, tr, dr = _icp(src, tree, fit_verts, 1.0, R, t, scale=False)
+    *_, dr = _icp(src, tree, fit_verts, 1.0, R, t, scale=False)
     # shape difference both ways, unbroken surface only on the CT side
     placed = s * ct_verts @ R.T + t
     to_fit = d
@@ -327,7 +326,7 @@ VIEW_FROM = np.array([-1.0, 0.35, 0.45]) / np.linalg.norm([-1.0, 0.35, 0.45])
 def record(placed: np.ndarray, faces: np.ndarray, red_v: np.ndarray, info: dict[str, Any]) -> dict[str, Any]:
     """The talus entry for <side>_fractures.json, in the fitted foot's frame (mm); the caller converts to glTF."""
     cfg = config()
-    centre = placed[red_v].mean(0)
+    center = placed[red_v].mean(0)
     return {
         "id": "right_talus", "side": "right", "bone": "talus", "kind": "ct", "source": "ct",
         "label": cfg["label"],
@@ -336,7 +335,7 @@ def record(placed: np.ndarray, faces: np.ndarray, red_v: np.ndarray, info: dict[
         "views_used": [cfg["scan"]],
         "ray_miss_mm": [],
         "uncertainty_mm": info["rms_mm"],
-        "centre_mm": centre,
+        "center_mm": center,
         "view_dir_mm": VIEW_FROM,
         "radius_mm": 8.0,  # the marker halo; the breaks themselves are red on the bone
         "zoom_distance_mm": ZOOM_MM,

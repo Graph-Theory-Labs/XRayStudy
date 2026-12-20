@@ -224,7 +224,7 @@ def mean_mesh(npz_path: Path, coeffs: np.ndarray | None = None, step: int = 1) -
 def repose(bones_dir: Path) -> None:
     """Place each mean bone at its average position across the feet.
 
-    Poses are averaged about the bone's own centre (averaging about the far-away frame origin
+    Poses are averaged about the bone's own center (averaging about the far-away frame origin
     would turn rotation differences into large position errors). Toe bones are averaged relative
     to the bone behind them and chained onto it, so their joints stay together.
     """

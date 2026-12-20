@@ -4,7 +4,7 @@ Camera frame (one per X-ray): origin at the X-ray source, z pointing from the so
 the detector, x and y along the image's columns and rows. The detector plane is z = SID.
 A point at camera coordinates X lands on the detector at
 
-    uv = SID * X[:2] / X[2] + c      (millimetres on the detector)
+    uv = SID * X[:2] / X[2] + c      (millimeters on the detector)
 
 where c is where the central ray hits the detector. The point's magnification is SID / X[2],
 and its height above the detector is SID - X[2]. Images are displayed as seen from the source,
@@ -107,10 +107,3 @@ def view_angles(view_key: str, d: np.ndarray) -> tuple[float, float]:
 def nominal_rotation(view_key: str) -> np.ndarray:
     nv = NOMINAL_VIEWS[view_key]
     return camera_from_direction(view_direction(view_key, nv["angle"], nv["tilt"]), np.array(nv["down"], float))
-
-
-def mirror_x(points: np.ndarray) -> np.ndarray:
-    """Undo the left-side mirror for export: flip the lateral axis."""
-    out = np.array(points, dtype=float, copy=True)
-    out[..., 0] *= -1
-    return out

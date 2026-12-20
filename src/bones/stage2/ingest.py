@@ -1,8 +1,8 @@
-"""Turn hand-placed landmarks into checked observations for stage 3.
+"""Turn marked landmarks into checked observations for stage 3.
 
-Input: the catalog (``catalog/landmarks.json``), the stage 1 manifest and the annotation
-file the app saves (``data/stage2/annotations.json``). Output: one observation per placed
-point or line, with its uncertainty in pixels and millimetres at the detector, plus a
+Input: the catalog (``catalog/landmarks.json``), the stage 1 manifest and the marks
+(``data/stage2/annotations.json``). Output: one observation per marked
+point or line, with its uncertainty in pixels and millimeters at the detector, plus a
 coverage report saying which landmarks appear in enough views to triangulate.
 """
 

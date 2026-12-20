@@ -13,7 +13,7 @@ import { type Side, viewLabel } from '../model/fitData'
 import { apiUrl } from '../lib/api'
 import { useCompact, useMediaQuery } from '../lib/useCompact'
 import { type CameraView, type CameraViews as CameraViewsDoc, offTextbookDeg } from './cameraViewsData'
-import { FILM_COLOURS, FilmScene } from './filmScene'
+import { FILM_COLORS, FilmScene } from './filmScene'
 
 const TEXTBOOK: Record<string, string> = {
   'foot-ap': 'from above, straight down onto the top of the foot',
@@ -148,7 +148,7 @@ export function CameraViews() {
     const back = new THREE.Vector3(side === 'right' ? -0.32 : 0.32, 0.6, -0.72).normalize()
     const right = new THREE.Vector3(0, 1, 0).cross(back).normalize()
     const up = back.clone().cross(right)
-    // Centre what's in view across the screen; keep the model's depth so turning pivots near it.
+    // Center what's in view across the screen; keep the model's depth so turning pivots near it.
     let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity]
     for (const p of pts) {
       ;[x0, x1] = [Math.min(x0, p.dot(right)), Math.max(x1, p.dot(right))]
@@ -256,8 +256,8 @@ export function CameraViews() {
             </div>
             <span className="spacer" />
             <span className="camviews-key">
-              <span className="swatch" style={{ background: FILM_COLOURS.leg }} /> ankle
-              <span className="swatch" style={{ background: FILM_COLOURS.foot }} /> foot
+              <span className="swatch" style={{ background: FILM_COLORS.leg }} /> ankle
+              <span className="swatch" style={{ background: FILM_COLORS.foot }} /> foot
             </span>
             <button onClick={frame} disabled={loading}>
               Reset view
@@ -287,14 +287,14 @@ export function CameraViews() {
               <div className="camviews-list">
                 {views.map((v) => (
                   <button key={v.name} className="camviews-item" onClick={() => setSelected(v.name)}>
-                    <span className="swatch" style={{ background: FILM_COLOURS[v.body] }} />
+                    <span className="swatch" style={{ background: FILM_COLORS[v.body] }} />
                     <span className="camviews-item-name">{viewLabel(v.name)}</span>
                     <span className="camviews-item-off">{deg(offTextbookDeg(v))} from textbook</span>
                   </button>
                 ))}
               </div>
               <p className="muted small">
-                The arrow is the centre of the beam; the film sits on the side the X-ray came from, facing it, and shows that X-ray
+                The arrow is the center of the beam; the film sits on the side the X-ray came from, facing it, and shows that X-ray
                 the way it was taken.
               </p>
             </>
@@ -312,7 +312,7 @@ function Details({ view, onBack, onOpen }: { view: CameraView; onBack: () => voi
   return (
     <div className="camviews-details">
       <h3>
-        <span className="swatch" style={{ background: FILM_COLOURS[view.body] }} /> {viewLabel(view.name)}
+        <span className="swatch" style={{ background: FILM_COLORS[view.body] }} /> {viewLabel(view.name)}
       </h3>
       <p>
         {foot ? 'A foot' : 'An ankle'} {VIEW_WORD[code] ?? code} view is taken {TEXTBOOK[view.viewKey] ?? 'at a standard angle'}. This one was

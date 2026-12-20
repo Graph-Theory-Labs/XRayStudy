@@ -39,7 +39,7 @@ def cmd_eval(args) -> None:
     not_covered = sum(1 for r in real for k in r["marks"] if k not in ids)
 
     def line(label: str, sel: list[dict]) -> None:
-        s = T.summarise(sel)
+        s = T.summarize(sel)
         if s["n"]:
             print(f"  {label:26s} n={s['n']:3d}  median {s['median_mm']:5.1f} mm  mean {s['mean_mm']:5.1f}  within 2 mm {s['within_2mm']:4.0%}  5 mm {s['within_5mm']:4.0%}  10 mm {s['within_10mm']:4.0%}")
 
@@ -64,7 +64,7 @@ def cmd_eval(args) -> None:
         print(f"Its own spread: median error {np.median(e[tight]):.1f} mm for the tighter half of predictions, {np.median(e[~tight]):.1f} mm for the looser half")
         hit = np.array([r["present"] > 0.5 for r in scored])
         print(f"Says 'in the picture' for {hit.mean():.0%} of the marked landmarks")
-    (out / "real_scores.json").write_text(json.dumps({"summary": T.summarise(scored), "rows": rows}, indent=1))
+    (out / "real_scores.json").write_text(json.dumps({"summary": T.summarize(scored), "rows": rows}, indent=1))
 
     # Picture: stage 2 marks (green) joined to the detector's (red).
     tiles = []

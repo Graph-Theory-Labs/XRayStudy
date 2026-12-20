@@ -12,7 +12,7 @@ for (const type of ['gesturestart', 'gesturechange']) {
 
 // A long press or slow drag that starts on either picture must not turn into a selection that swallows the
 // canvas. styles.css sets user-select: none there; this is the backstop for when Safari starts the selection
-// on an ancestor instead. The flag lasts until the finger lifts (a cancelled press keeps it until the next one).
+// on an ancestor instead. The flag lasts until the finger lifts (a canceled press keeps it until the next one).
 let pressOnPicture = false
 const inPicture = (t: EventTarget | null) =>
   !!(t instanceof Element ? t : t instanceof Node ? t.parentElement : null)?.closest('.canvas-wrap')

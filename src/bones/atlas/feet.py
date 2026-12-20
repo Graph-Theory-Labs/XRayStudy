@@ -1,6 +1,6 @@
 """Read one foot from the CT dataset: bone masks, surfaces, anatomical frames and landmarks.
 
-Dataset: BoneHub/vsd-feet-seg (30 cadaver CT scans, both feet labelled, 28 bones per side;
+Dataset: BoneHub/vsd-feet-seg (30 cadaver CT scans, both feet labeled, 28 bones per side;
 CC BY-NC-SA 4.0; Fischer 2023, doi:10.1038/s41597-023-02669-z). Left feet are mirrored
 (x -> -x in RAS world coordinates) so every foot is handled as a right foot, matching the
 stage 1 canonical images.
@@ -212,7 +212,7 @@ def compute_frames(foot: Foot) -> None:
     x_f /= np.linalg.norm(x_f)
     y_f = np.cross(n, x_f)
     foot.r_foot = np.stack([x_f, y_f, n])
-    # Foot origin: centre of the top cap of the talar dome (a talus-fixed point).
+    # Foot origin: center of the top cap of the talar dome (a talus-fixed point).
     zt = talus @ n
     foot.origin_foot = talus[zt >= zt.max() - 2.0].mean(0)
 
@@ -226,7 +226,7 @@ def compute_frames(foot: Foot) -> None:
     a = np.radians(BIMALLEOLAR_TO_FOOT_X_DEG)
     x_l = np.cos(a) * bm + np.sin(a) * np.cross(z_leg, bm)
     foot.r_leg = np.stack([x_l, np.cross(z_leg, x_l), z_leg])
-    # Leg origin: just below the centre of the tibia's ankle joint surface (a tibia-fixed point
+    # Leg origin: just below the center of the tibia's ankle joint surface (a tibia-fixed point
     # that sits on the top of the talar dome when the ankle is at 90 degrees).
     from scipy.spatial import cKDTree
 
@@ -277,8 +277,8 @@ def dome_top(foot: Foot) -> np.ndarray:
     Across the dome it is halfway between the dome's two edges, measured along the ankle's hinge
     (the line through the ankle-bone tips). "Up" is square to that hinge and to the foot's long
     axis. So only the talus and the leg bones decide where across the dome the point sits:
-    turning the heel and forefoot under the talus, as the cadaver feet are, no longer slides it
-    onto one edge (the highest point above the sole did). Front to back it is the centre of the
+    turning the heel and forefoot under the talus, as the cadaver feet are, doesn't slide it
+    onto one edge, as it would the highest point above the sole. Front to back it is the center of the
     highest part of the dome, behind the dip of the talar neck, so a talus whose head rises nearly
     as high as the dome doesn't pull it forward.
     """
@@ -368,16 +368,16 @@ def landmarks(foot: Foot) -> dict[str, Any]:
 
     lines = {}
     for bone in ("tibia", "fibula"):
-        # Line through the centres of 4 mm slices of the shaft (above the joint, below the scan's cut).
+        # Line through the centers of 4 mm slices of the shaft (above the joint, below the scan's cut).
         v = P[bone]
         top = v[:, 2].max() - 5
-        centres = []
+        centers = []
         for s in np.arange(15 if bone == "tibia" else 25, top, 4):
             sl = v[(v[:, 2] >= s) & (v[:, 2] < s + 4)]
             if len(sl) >= 30:
-                centres.append(sl.mean(0))
-        if len(centres) >= 5:
-            c = np.array(centres)
+                centers.append(sl.mean(0))
+        if len(centers) >= 5:
+            c = np.array(centers)
             d = _axis(c)
             if d[2] < 0:
                 d = -d

@@ -9,7 +9,6 @@ from bones.fit.fit import DEVICE, blur, highpass, ncc, _gauss_kernel
 from bones.fit.render import AtlasBone, axis_angle, bone_to_grid, grid_to_body
 
 ROOT = Path(__file__).resolve().parents[1]
-DEV = "cpu"
 
 
 def test_axis_angle_matches_scipy():
@@ -24,7 +23,7 @@ def _toy_bone() -> AtlasBone:
     return AtlasBone(
         name="toy", is_leg=False, sdf_mean=torch.zeros(4, 4, 4), modes=torch.zeros(1, 4, 4, 4), mode_std=t([1.0]),
         hu=torch.zeros(1, 1, 4, 4, 4), origin=t([0, 0, 0]), spacing=1.0, shape=(4, 4, 4), A=t(A), b=t([5, -3, 2]),
-        centre=t([6, -2, 3]), corners=torch.zeros(8, 3),
+        center=t([6, -2, 3]), corners=torch.zeros(8, 3),
     )
 
 
@@ -62,8 +61,8 @@ def test_rendering_a_bone_gives_plausible_attenuation():
     b = bones["talus"]
     # Camera 900 mm above the talus, looking straight down its z axis.
     r_cam = torch.tensor([[1.0, 0, 0], [0, -1.0, 0], [0, 0, -1.0]], device="cuda")
-    t_cam = -r_cam @ (b.centre + torch.tensor([0, 0, 900.0], device="cuda"))
-    t_cam = torch.tensor([0.0, 0.0, 900.0], device="cuda") - r_cam @ b.centre
+    t_cam = -r_cam @ (b.center + torch.tensor([0, 0, 900.0], device="cuda"))
+    t_cam = torch.tensor([0.0, 0.0, 900.0], device="cuda") - r_cam @ b.center
     rays = torch.tensor([[0.0, 0.0, 1.0], [0.2, 0.2, 1.0]], device="cuda")
     eye = torch.eye(3, device="cuda")
     zero = torch.zeros(3, device="cuda")
@@ -74,14 +73,14 @@ def test_rendering_a_bone_gives_plausible_attenuation():
     assert float(val[1]) < 1e-3  # a ray far off to the side misses it
 
 
-def test_glb_export_keeps_vertex_colours(tmp_path):
+def test_glb_export_keeps_vertex_colors(tmp_path):
     import trimesh
 
     from bones.atlas.export import export_glb
 
     box = trimesh.creation.box(extents=(10, 10, 10))
-    colours = np.tile(np.array([[255, 70, 60]], np.uint8), (len(box.vertices), 1))
-    export_glb({"talus": (box.vertices, box.faces)}, tmp_path / "t.glb", {}, {"talus": colours})
+    colors = np.tile(np.array([[255, 70, 60]], np.uint8), (len(box.vertices), 1))
+    export_glb({"talus": (box.vertices, box.faces)}, tmp_path / "t.glb", {}, {"talus": colors})
     loaded = trimesh.load(tmp_path / "t.glb")
     mesh = next(iter(loaded.geometry.values()))
     assert mesh.visual.kind == "vertex"
@@ -128,7 +127,7 @@ def test_ct_talus_majority_removes_lone_red_faces():
     red = np.zeros(len(m.faces), bool)
     red[0] = True  # a lone red face goes
     patch = np.unique(m.face_adjacency[np.isin(m.face_adjacency, [100]).any(1)])
-    red[patch] = True  # a face and its neighbours stay
+    red[patch] = True  # a face and its neighbors stay
     out = _majority(m, red)
     assert not out[0] and out[100]
 
@@ -151,4 +150,4 @@ def test_shape_modes_do_not_change_bone_volume():
     out.sum().backward()
     assert torch.isfinite(c.grad).all()
     bone.keep_volume = False
-    assert vol(bone.sdf(c.detach())) > 1.2 * base  # the old behaviour grows
+    assert vol(bone.sdf(c.detach())) > 1.2 * base  # without keep_volume the bone grows

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import type { Catalog, ImageInfo, ImageMarks, RawImage, Target, Vec2 } from '../lib/types'
 import { FRACTURE_RED, type FractureOnImage, type FractureShape } from './fractures'
 
-/** A request to centre the view on a spot (a fracture), zoomed so `r` image pixels sit well inside it. */
+/** A request to center the view on a spot (a fracture), zoomed so `r` image pixels sit well inside it. */
 export interface FocusRequest {
   x: number
   y: number
@@ -26,7 +26,7 @@ interface Props {
   windowRange: [number, number]
   dimUnusable: boolean
   fitToken: number
-  /** Fractures drawn on this X-ray (in red), the selected one emphasised. */
+  /** Fractures drawn on this X-ray (in red), the selected one emphasized. */
   fractures: FractureOnImage[]
   showFractures: boolean
   selectedFractureId: string | null
@@ -205,7 +205,7 @@ export function ImageCanvas(props: Props) {
       const placed: { f: FractureOnImage; cx: number; cy: number; r: number; sel: boolean }[] = []
       for (const f of p.fractures) {
         const sh = f.shape
-        const [cx, cy] = toScreen(sh.centre[0], sh.centre[1])
+        const [cx, cy] = toScreen(sh.center[0], sh.center[1])
         const r = ringRadius(sh, s)
         const sel = f.id === p.selectedFractureId
         const w = sel ? 3 : 2
@@ -403,7 +403,7 @@ export function ImageCanvas(props: Props) {
     draw()
   }, [fitView, draw])
 
-  /** The view centred on a focus request, zoomed in enough to see the spot but keep its surroundings. */
+  /** The view centered on a focus request, zoomed in enough to see the spot but keep its surroundings. */
   const focusView = useCallback(
     (f: FocusRequest): View | null => {
       const home = fitView()
@@ -523,7 +523,7 @@ export function ImageCanvas(props: Props) {
     const block = (e: Event) => e.preventDefault()
     canvas.addEventListener('wheel', onWheel, { passive: false })
     canvas.addEventListener('touchmove', block, { passive: false })
-    // Safari-only pinch events; cancelling them keeps the page itself from zooming.
+    // Safari-only pinch events; canceling them keeps the page itself from zooming.
     canvas.addEventListener('gesturestart', block)
     canvas.addEventListener('gesturechange', block)
     return () => {
@@ -560,7 +560,7 @@ export function ImageCanvas(props: Props) {
     if (box) return box.id
     let best: { id: string; d: number } | null = null
     for (const f of p.fractures) {
-      const [cx, cy] = toScreen(f.shape.centre[0], f.shape.centre[1])
+      const [cx, cy] = toScreen(f.shape.center[0], f.shape.center[1])
       const d = Math.hypot(sx - cx, sy - cy)
       if (d <= Math.max(radius, ringRadius(f.shape, viewRef.current.s)) && (!best || d < best.d)) best = { id: f.id, d }
     }

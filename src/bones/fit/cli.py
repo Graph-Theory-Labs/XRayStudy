@@ -59,7 +59,7 @@ def cmd_run(args) -> None:
             "fitted_bones": list(F.FIT_BONES),
             "shape_keeps_volume": True,
             "notes": "Correlation is between high-pass filtered real and simulated X-rays (bone edges) near the "
-                     "modelled bones; toes are placed from landmarks only.",
+                     "modeled bones; toes are placed from landmarks only.",
             "params": {k: v.detach().cpu().tolist() for k, v in st.params.items()},
         }
         (OUT / f"{side}.json").write_text(json.dumps(report, indent=1))
@@ -75,7 +75,7 @@ def _export(st) -> None:
 
     side = st.side.side
     meshes = F.bone_meshes(st)
-    colours: dict[str, np.ndarray] = {}
+    colors: dict[str, np.ndarray] = {}
     records = []
     use_ct = side == "right" and ct_talus.OUT.exists()  # the real talus from the CT replaces the drawn crack
     by_bone: dict[str, dict] = {}
@@ -84,16 +84,16 @@ def _export(st) -> None:
         for brk in breaks_for(st, skip={"talus"} if use_ct else set()):
             v, f, c = mesh_with_break(st, brk)
             meshes[brk.bone] = (v, f)
-            colours[brk.bone] = c
+            colors[brk.bone] = c
             rec = by_bone.get(brk.bone, {"bone": brk.bone})
             red = v[c[:, 1] < 200]
             mirror = np.array([-1.0, 1.0, 1.0]) if side == "left" else np.ones(3)
             normal = np.array(brk.info["plane_normal"])
             rec.update(
                 kind="break",
-                centre_gltf=((brk.centre * mirror) @ TO_GLTF.T).tolist(),
+                center_gltf=((brk.center * mirror) @ TO_GLTF.T).tolist(),
                 axis_gltf=((normal * mirror) @ (TO_GLTF / 0.001).T).tolist(),
-                radius_m=float(np.percentile(np.linalg.norm(red - brk.centre, axis=1), 90)) * 0.001 + 0.001,
+                radius_m=float(np.percentile(np.linalg.norm(red - brk.center, axis=1), 90)) * 0.001 + 0.001,
                 carved=brk.info,
             )
             if "surface_normal" in brk.info:  # a surface crack: view it from straight above the surface
@@ -109,13 +109,13 @@ def _export(st) -> None:
         fit_v, _ = F.bone_meshes(st, step=1)["talus"]
         v, f, red_v, info = ct_talus.placed_talus(fit_v)
         meshes["talus"] = (v, f)
-        colours["talus"] = np.where(red_v[:, None], BREAK_RED, BONE_WHITE).astype(np.uint8)
+        colors["talus"] = np.where(red_v[:, None], BREAK_RED, BONE_WHITE).astype(np.uint8)
         rec = ct_talus.record(v, f, red_v, info)
         xray = by_bone.get("talus", {}).get("views_used", [])
         if xray:  # the X-ray views where it was first suspected
             rec["views_used"] += xray
             rec["confidence"] += "; faint on the X-rays"
-        rec["centre_gltf"] = (rec.pop("centre_mm") @ TO_GLTF.T).tolist()
+        rec["center_gltf"] = (rec.pop("center_mm") @ TO_GLTF.T).tolist()
         rec["view_dir_gltf"] = (rec.pop("view_dir_mm") @ (TO_GLTF / 0.001).T).tolist()
         rec["radius_m"] = rec.pop("radius_mm") * 0.001
         rec["zoom_distance_m"] = rec.pop("zoom_distance_mm") * 0.001
@@ -128,9 +128,9 @@ def _export(st) -> None:
     if use_ct:
         source += "; the talus is the real one, from a CT"
     export_glb(meshes, OUT / f"{side}_foot.glb", {
-        "side": side, "frame": "glTF: x lateral (right foot) / medial (left foot), y up, -z toward the toes, metres",
+        "side": side, "frame": "glTF: x lateral (right foot) / medial (left foot), y up, -z toward the toes, meters",
         "source": source,
-    }, colours)
+    }, colors)
     (OUT / f"{side}_fractures.json").write_text(json.dumps({"side": side, "fractures": records}, indent=1))
 
 

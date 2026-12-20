@@ -22,7 +22,7 @@
  *                                subset of data/stage3/geometry.json that src/verify/CameraViews.tsx draws
  *                                (trimCameraViews, src/verify/cameraViewsData.ts)
  * GET  /api/camera-views/<name>.png
- *                                a 256-pixel greyscale copy of one X-ray, as taken (not mirrored), for its
+ *                                a 256-pixel grayscale copy of one X-ray, as taken (not mirrored), for its
  *                                film in that view (dev-server/xrayThumbnail.ts); name must be in the manifest
  *
  * Only files named in the stage 1 manifest are served. Nothing leaves this machine.
@@ -119,7 +119,7 @@ export function bonesData(opts: { projectRoot: string }): Plugin {
       if (req.method === 'GET' && url.pathname === '/camera-views') {
         const geometry = await fs.readFile(path.join(opts.projectRoot, 'data', 'stage3', 'geometry.json'), 'utf8').catch(() => null)
         if (geometry === null) throw new HttpError(404, 'no stage 3 geometry yet')
-        // stage 3 was solved with this template (not the CT one); its ankle centre is the foot's pivot
+        // stage 3 was solved with this template (not the CT one); its ankle center is the foot's pivot
         const template = JSON.parse(await fs.readFile(path.join(opts.projectRoot, 'catalog', 'foot_template.json'), 'utf8')) as { ankle_center: number[] }
         const aspects = Object.fromEntries((await manifestImages()).map((m) => [m.name, m.geometry.cols / m.geometry.rows]))
         return sendJson(res, 200, trimCameraViews(JSON.parse(geometry), template.ankle_center, aspects))
@@ -173,9 +173,9 @@ export function bonesData(opts: { projectRoot: string }): Plugin {
             return sendJson(res, 200, emptyAnnotations())
           }
         }
-        // Landmarking is finished; the marks are kept as a fixed record.
+        // The app shows the landmarks but never changes them.
         res.setHeader('Allow', 'GET')
-        return sendJson(res, 405, { error: 'read-only: the stage 2 landmarks are a finished record and cannot be changed' })
+        return sendJson(res, 405, { error: 'read-only: the app cannot change the stage 2 landmarks' })
       }
       next()
     }

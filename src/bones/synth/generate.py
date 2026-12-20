@@ -1,11 +1,11 @@
 """Random simulated films of one CT foot, with every landmark's true pixel position.
 
 Positioning follows ``bones.stage3.simulate``: view angles drawn around the six standard views,
-a random roll, height above the detector and centring. Foot views are aimed relative to the
+a random roll, height above the detector and centering. Foot views are aimed relative to the
 foot, ankle views relative to the leg. The ankle is bent to a posture drawn around standing
 (``bones.synth.pose``), since the cadaver feet were scanned pointed, and the foot's size is varied.
 
-Beam hardness (how much bone stands out) and overall attenuation are randomised too, because
+Beam hardness (how much bone stands out) and overall attenuation are randomized too, because
 the real films' contrast curve is unknown.
 """
 
@@ -63,9 +63,9 @@ def sample_view(fv: FootVolume, key: str, groups: dict[str, str], rng: np.random
     # Aim at the middle of the view's own landmarks (foot or leg).
     o, r = fv.body_frame(body)
     pts = [fv.to_world(v, "leg" if groups.get(k) == "leg" else "foot") for k, v in fv.landmarks["points"].items() if (groups.get(k) == "leg") == (body == "leg")]
-    centre_body = size * (r @ (np.mean(pts, axis=0) - o))
+    center_body = size * (r @ (np.mean(pts, axis=0) - o))
     zc = SID_MM - height
-    t = np.array([*((target - c) * zc / SID_MM), zc]) - r_cam_body @ centre_body
+    t = np.array([*((target - c) * zc / SID_MM), zc]) - r_cam_body @ center_body
 
     m = np.eye(4)  # camera = R_cam_body @ (size * r (world - o)) + t
     m[:3, :3] = size * r_cam_body @ r
@@ -132,14 +132,14 @@ def to_source(fv: FootVolume, device: str) -> Source:
 
 def scan_posture(src: Source) -> tuple[drr.Volume, FootVolume]:
     fv = src.fv
-    return drr.Volume(src.dens, np.linalg.inv(fv.world_from_vox), fv.extend_axis, fv.extend_dir, fv.extend_widen), fv
+    return drr.Volume(src.dens, fv.extend_axis, fv.extend_dir, fv.extend_widen), fv
 
 
 def posed(src: Source, flexion_deg: float) -> tuple[drr.Volume, FootVolume, float]:
     """The foot bent at the ankle to ``flexion_deg`` (0 = ankle at 90 degrees). Also returns the angle turned."""
     fv = src.fv
     med, lat = (fv.to_world(fv.landmarks["points"][k], "leg") for k in ("med_malleolus_tip", "lat_malleolus_tip"))
-    centre, axis = (med + lat) / 2, (lat - med) / np.linalg.norm(lat - med)
+    center, axis = (med + lat) / 2, (lat - med) / np.linalg.norm(lat - med)
     if axis @ fv.foot.r_leg[0] < 0:
         axis = -axis  # along the leg's lateral axis, so a positive turn raises the toes
     # The joint axis isn't exactly the leg's lateral axis, so solve for the turn that gives the posture asked for.
@@ -147,15 +147,15 @@ def posed(src: Source, flexion_deg: float) -> tuple[drr.Volume, FootVolume, floa
         return P.flexion_deg(fv.foot.r_leg, fv.foot.r_foot @ g.rot(axis * turn_deg * g.DEG).T) - flexion_deg
 
     turn = float(brentq(miss, -MAX_BEND_DEG, MAX_BEND_DEG)) if miss(-MAX_BEND_DEG) * miss(MAX_BEND_DEG) < 0 else float(np.clip(-miss(0.0), -MAX_BEND_DEG, MAX_BEND_DEG))
-    dens, world_from_vox = P.warp(src.dens, src.blend, fv.world_from_vox, centre, axis, turn * g.DEG, fv.extend_axis, fv.extend_dir, fv.extend_widen)
+    dens, world_from_vox = P.warp(src.dens, src.blend, fv.world_from_vox, center, axis, turn * g.DEG, fv.extend_axis, fv.extend_dir, fv.extend_widen)
     r = g.rot(axis * turn * g.DEG)
-    foot = replace(fv.foot, origin_foot=centre + r @ (fv.foot.origin_foot - centre), r_foot=fv.foot.r_foot @ r.T)
+    foot = replace(fv.foot, origin_foot=center + r @ (fv.foot.origin_foot - center), r_foot=fv.foot.r_foot @ r.T)
     widen = fv.extend_widen
     if widen is not None:  # the posed grid is larger, so the same point has a new voxel index
-        moved = np.linalg.inv(world_from_vox) @ fv.world_from_vox @ np.array([*widen.centre, 1.0])
-        widen = replace(widen, centre=moved[:3])
+        moved = np.linalg.inv(world_from_vox) @ fv.world_from_vox @ np.array([*widen.center, 1.0])
+        widen = replace(widen, center=moved[:3])
     out = replace(fv, foot=foot, world_from_vox=world_from_vox, extend_widen=widen)
-    return drr.Volume(dens, np.linalg.inv(world_from_vox), fv.extend_axis, fv.extend_dir, widen), out, turn
+    return drr.Volume(dens, fv.extend_axis, fv.extend_dir, widen), out, turn
 
 
 def display(attn: np.ndarray, sharpen: float = 0.0) -> np.ndarray:

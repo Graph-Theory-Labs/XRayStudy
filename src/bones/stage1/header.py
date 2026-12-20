@@ -38,7 +38,7 @@ def parse_processing(text: str) -> dict[str, Any]:
     """Parse Fujifilm's processing summary, e.g. ``G0.8o#0.60+0.10,MDT2.5AM0.4``.
 
     The first part is the contrast (gradation) curve. The letters GA/GT/GC/GS follow
-    Fujifilm's usual names (amount, curve type, centre, shift), which is an interpretation.
+    Fujifilm's usual names (amount, curve type, center, shift), which is an interpretation.
     The second part is kept as letter/number pairs because its meaning is unknown.
     """
     out: dict[str, Any] = {"raw": text}

@@ -116,7 +116,7 @@ export function AnnotatePage() {
     setCurrent(i)
     setFocus(null)
   }
-  /** Select a fracture and centre it: on this X-ray if it's drawn here, else on the X-ray that shows it best. */
+  /** Select a fracture and center it: on this X-ray if it's drawn here, else on the X-ray that shows it best. */
   const showFracture = (id: string) => {
     const f = fractures.find((x) => x.id === id)
     if (!f || !info) return
@@ -127,7 +127,7 @@ export function AnnotatePage() {
     const shape = im && shapeOf(f.views[im.name], im.spacingMm)
     if (!shape) return
     setCurrent(i)
-    setFocus({ name: im.name, x: shape.centre[0], y: shape.centre[1], r: shape.ring, token: performance.now() })
+    setFocus({ name: im.name, x: shape.center[0], y: shape.center[1], r: shape.ring, token: performance.now() })
   }
   const shortName = (im: ImageInfo) => `${cap(im.side)} ${im.part} · ${VIEW_NAMES[im.view]}`
 

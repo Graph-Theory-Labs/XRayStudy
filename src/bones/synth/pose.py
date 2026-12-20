@@ -43,9 +43,9 @@ def _rotate(v: torch.Tensor, k: torch.Tensor, angle: torch.Tensor) -> torch.Tens
 class Widening:
     """How the continued leg widens: soft tissue outside an ellipse around the shin bones is stretched outward."""
 
-    centre: np.ndarray  # voxel index on the face the leg leaves through: the middle of the shin bones there
+    center: np.ndarray  # voxel index on the face the leg leaves through: the middle of the shin bones there
     metric: np.ndarray  # 3x3: offset @ metric @ offset = 1 on the ellipse; inside it, where the bones are, nothing changes
-    growth: float  # stretch added per voxel travelled past the face, at the face
+    growth: float  # stretch added per voxel traveled past the face, at the face
     settle: float  # voxels past the face over which the stretching levels off
 
 
@@ -59,7 +59,7 @@ def slide_back(idx: torch.Tensor, shape: torch.Tensor, axis: int | None, directi
     """Points past the face the leg leaves through read that face's slice, slid along the leg.
 
     With ``widen``, a point outside the ellipse reads from nearer the ellipse, along the line
-    from its centre, so the tissue there appears stretched outward.
+    from its center, so the tissue there appears stretched outward.
     """
     if axis is None or direction is None:
         return idx
@@ -67,7 +67,7 @@ def slide_back(idx: torch.Tensor, shape: torch.Tensor, axis: int | None, directi
     over = ((idx[..., axis] - (shape[axis] - 1)) if t[axis] > 0 else -idx[..., axis]).clamp(min=0)
     idx = idx - over[..., None] * t
     if widen is not None and widen.growth != 0.0:
-        c = torch.as_tensor(np.asarray(widen.centre), dtype=idx.dtype, device=idx.device)
+        c = torch.as_tensor(np.asarray(widen.center), dtype=idx.dtype, device=idx.device)
         m = torch.as_tensor(np.asarray(widen.metric), dtype=idx.dtype, device=idx.device)
         off = idx - c
         off[..., axis] = 0.0
@@ -87,7 +87,7 @@ def warp(
     dens: torch.Tensor,  # (X, Y, Z)
     weight: torch.Tensor,  # (X, Y, Z), 0 = leg .. 1 = foot
     world_from_vox: np.ndarray,
-    centre: np.ndarray,  # a point on the joint axis, world mm
+    center: np.ndarray,  # a point on the joint axis, world mm
     axis: np.ndarray,  # unit joint axis, world
     angle_rad: float,
     extend_axis: int | None = None,
@@ -100,7 +100,7 @@ def warp(
     dev = dens.device
     f32 = lambda a: torch.as_tensor(np.asarray(a), dtype=torch.float32, device=dev)
     A, Ainv = f32(world_from_vox), f32(np.linalg.inv(world_from_vox))
-    c, k = f32(centre), f32(axis)
+    c, k = f32(center), f32(axis)
     t = f32(extend_dir) if extend_dir is not None else None
     n = torch.tensor(dens.shape, device=dev)
 

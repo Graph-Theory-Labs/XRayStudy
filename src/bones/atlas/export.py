@@ -12,7 +12,7 @@ from bones.atlas.build import mean_mesh
 from bones.atlas.feet import BONES, LEG_BONES
 from bones.atlas.render import VIEWS, render, sheet
 
-# Body frame (x lateral, y anterior, z up, mm) -> glTF (y up, toes toward -z, metres).
+# Body frame (x lateral, y anterior, z up, mm) -> glTF (y up, toes toward -z, meters).
 TO_GLTF = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float) * 0.001
 BONE_COLOR = (226, 219, 200)
 LEG_COLOR = (214, 186, 150)
@@ -27,15 +27,15 @@ def export_glb(
     meshes: dict[str, tuple[np.ndarray, np.ndarray]],
     path: Path,
     extras: dict | None = None,
-    colours: dict[str, np.ndarray] | None = None,
+    colors: dict[str, np.ndarray] | None = None,
 ) -> None:
-    """Write bones as named meshes. Bones in ``colours`` get per-vertex colours (RGB, uint8)."""
+    """Write bones as named meshes. Bones in ``colors`` get per-vertex colors (RGB, uint8)."""
     scene = trimesh.Scene()
-    colours = colours or {}
+    colors = colors or {}
     for bone, (v, f) in meshes.items():
         color = LEG_COLOR if bone in LEG_BONES else BONE_COLOR
-        if bone in colours:
-            rgba = np.c_[colours[bone], np.full(len(v), 255, np.uint8)]
+        if bone in colors:
+            rgba = np.c_[colors[bone], np.full(len(v), 255, np.uint8)]
             m = trimesh.Trimesh(vertices=v @ TO_GLTF.T, faces=f[:, ::-1], vertex_colors=rgba, process=True)
         else:
             m = trimesh.Trimesh(vertices=v @ TO_GLTF.T, faces=f[:, ::-1], process=True)
@@ -84,7 +84,7 @@ def write_all(atlas: Path, template_path: Path | None = None) -> dict:
     export_glb(
         meshes,
         atlas / "mean_foot.glb",
-        {"bones_frame": "glTF: x lateral, y up, -z toward the toes, metres; right foot, ankle at 90 degrees",
+        {"bones_frame": "glTF: x lateral, y up, -z toward the toes, meters; right foot, ankle at 90 degrees",
          "source": "mean of 60 feet from BoneHub/vsd-feet-seg (CC BY-NC-SA 4.0)"},
     )
     preview(meshes, template, atlas / "previews" / "mean_foot.png")

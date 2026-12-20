@@ -1,9 +1,9 @@
-"""Check stage 3 against simulated truth: accuracy, and whether the error bars are honest.
+"""Check stage 3 against simulated truth: accuracy, and whether the error bars are the right size.
 
 The solver's body frames are only defined up to the priors, so each estimated body (leg,
 foot) is first rigidly aligned to the true one using its landmarks. Errors are then measured
 in the true frames. "Coverage" is the share of errors that fall within 1 and 2 of the
-reported standard deviations; honest error bars give about 68% and 95%.
+reported standard deviations; error bars of the right size give about 68% and 95%.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from bones.stage3.simulate import simulate, true_point_in_view
 
 
 def kabsch(src: np.ndarray, dst: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Rotation R and translation t minimising |R src + t - dst|."""
+    """Rotation R and translation t minimizing |R src + t - dst|."""
     cs, cd = src.mean(0), dst.mean(0)
     u, _, vt = np.linalg.svd((src - cs).T @ (dst - cd))
     dfix = np.diag([1, 1, np.sign(np.linalg.det(vt.T @ u.T))])

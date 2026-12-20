@@ -5,17 +5,17 @@ import { type FitReport, getJson, type Side, SIDES, type Validation } from '../m
 /**
  * The "How it works" tab: one diagram of how the X-rays became the 3D model.
  *
- * Main flow: X-rays → normalise → landmarks → viewing angles → fit → model with fractures.
- * The CT bone atlas joins at the fit, and the fracture branch (marked by eye on the normalised
+ * Main flow: X-rays → normalize → landmarks → viewing angles → fit → model with fractures.
+ * The CT bone atlas joins at the fit, and the fracture branch (marked by eye on the normalized
  * X-rays) joins at the end. On a computer the two side inputs sit in lanes beside the main flow;
  * on a phone each is joined onto the step it feeds (see .flow in styles.css).
  */
 
-// #/notes/<id> scrolls to and highlights these boxes. The old section names still work:
-// the 3D tab links to #/notes/fractures and #/notes/bones.
+// #/notes/<id> scrolls to and highlights these boxes. The 3D tab links to #/notes/fractures and
+// #/notes/bones.
 const TARGETS: Record<string, string[]> = {
   xrays: ['xrays'],
-  normalise: ['normalise'],
+  normalize: ['normalize'],
   landmarks: ['landmarks'],
   angles: ['angles'],
   atlas: ['atlas'],
@@ -24,7 +24,6 @@ const TARGETS: Record<string, string[]> = {
   model: ['model'],
   data: ['data'],
   bones: ['fit', 'atlas'],
-  method: ['xrays'],
 }
 
 function showTarget(hash: string) {
@@ -81,7 +80,7 @@ export function NotesPage() {
   }, [])
 
   // Links like #/notes/fractures (from the 3D tab) jump to the matching step, once the check line
-  // above it is in so the layout doesn't shift afterwards.
+  // above it is in so the layout doesn't shift afterward.
   useEffect(() => {
     if (!loaded) return
     const onHash = () => showTarget(window.location.hash)
@@ -107,7 +106,7 @@ export function NotesPage() {
           </Box>
           <Down n={1} />
 
-          <Box id="normalise" badge="2" title="Normalise">
+          <Box id="normalize" badge="2" title="Normalize">
             <p>
               All turned to one orientation (left sides mirrored), brightness converted to how much X-ray each spot
               absorbed, and every pixel sorted into anatomy, air, side marker or unusable.
@@ -115,10 +114,10 @@ export function NotesPage() {
           </Box>
           <Down n={2} />
 
-          <Box id="landmarks" badge="3" title="Landmarks, by eye">
+          <Box id="landmarks" badge="3" title="Landmarks">
             <p>
-              29 bony landmarks and the tibial and fibular shaft lines marked on every view, each graded sure (±0.75 mm),
-              approximate (±2 mm) or rough (±5 mm).
+              Up to 29 bony landmarks and the tibial and fibular shaft lines are marked on each view, by the landmark
+              detector or by eye. Each is graded sure (±0.75 mm), approximate (±2 mm) or rough (±5 mm).
             </p>
           </Box>
           <Down n={3} />
@@ -142,8 +141,8 @@ export function NotesPage() {
           <Box id="fit" badge="5" title="Fit to the X-rays">
             <p>
               The atlas foot is sized and placed on the landmarks. A GPU then draws simulated X-rays of it and adjusts
-              the foot's size, each bone's shape and each view's angle until the bone edges line up with the real
-              X-rays. Toes are placed from landmarks only.
+              each bone's shape, each view's camera and the foot's pose in each shot until the bone edges line up with
+              the real X-rays. Toes are placed from landmarks only.
             </p>
             {left && right && (
               <p className="flow-note">
@@ -156,8 +155,8 @@ export function NotesPage() {
           <Down n={5} />
 
           <div className="flow-lane fa-fx">
-            <Box id="fractures" badge="Fx" title="Fractures, by eye" kind="frac" tag="From step 2">
-              <p>Read on the normalised X-rays, each against the same view of the other foot.</p>
+            <Box id="fractures" badge="Fx" title="Fractures" kind="frac" tag="From step 2">
+              <p>Traced by eye on the normalized X-rays.</p>
               <p>
                 A break at the base of the 5th metatarsal is traced as a line on each view that shows it; a small break in
                 the neck of the talus is marked as a spot.
@@ -194,7 +193,7 @@ export function NotesPage() {
             <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">
               CC BY-NC-SA 4.0
             </a>
-            . Non-commercial use only; the models made from it carry the same licence.
+            . Non-commercial use only; the models made from it carry the same license.
           </p>
         </footer>
       </article>

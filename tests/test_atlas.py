@@ -84,8 +84,8 @@ def test_neck_is_the_deepest_dip_in_the_upper_edge():
     assert _neck(fwd, dome) is None  # a dome alone has no neck
 
 
-def _rolled(foot, axis, centre, deg):
-    """The foot with everything below the talus turned about `axis` through `centre`; frames redone."""
+def _rolled(foot, axis, center, deg):
+    """The foot with everything below the talus turned about `axis` through `center`; frames redone."""
     import copy
 
     from bones.atlas.feet import compute_frames
@@ -99,7 +99,7 @@ def _rolled(foot, axis, centre, deg):
     for name, b in foot.bones.items():
         nb = copy.copy(b)
         if name not in ("tibia", "fibula", "talus"):
-            nb.verts = (b.verts - centre) @ r.T + centre
+            nb.verts = (b.verts - center) @ r.T + center
         out.bones[name] = nb
     compute_frames(out)
     return out
@@ -109,8 +109,8 @@ def _rolled(foot, axis, centre, deg):
 def test_dome_top_stays_put_when_the_foot_rolls_under_the_talus(monkeypatch):
     """Turning the heel and forefoot under a fixed shin and talus must not move talus_dome_top.
 
-    Case 003's left foot is the worst for the old rule (the talus point highest above the sole):
-    a 15 degree roll moved it 22 mm, from one edge of the dome to the other.
+    Case 003's left foot is a hard one: a 15 degree roll moves its highest point above the sole
+    by 22 mm, from one edge of the dome to the other.
     """
     monkeypatch.chdir(ROOT)
     from bones.atlas.feet import ankle_hinge, dome_top, load_case
@@ -118,12 +118,12 @@ def test_dome_top_stays_put_when_the_foot_rolls_under_the_talus(monkeypatch):
     foot = next(f for f in load_case("003") if f.side == "left")
     p0 = dome_top(foot)
     x, y, z = foot.r_foot
-    centre = foot.origin_foot - 30 * z  # under the talus
+    center = foot.origin_foot - 30 * z  # under the talus
     el, az = np.radians(41), np.radians(23)  # Inman's average subtalar axis
     subtalar = np.cos(el) * (np.cos(az) * y - np.sin(az) * x) + np.sin(el) * z
     for axis, angles, tol in ((y, (-15, 15, 30), 2.5), (subtalar, (-15, -5, 5, 15), 4.0)):
         for deg in angles:
-            assert np.linalg.norm(dome_top(_rolled(foot, axis, centre, deg)) - p0) < tol, (deg, axis)
+            assert np.linalg.norm(dome_top(_rolled(foot, axis, center, deg)) - p0) < tol, (deg, axis)
     # and it sits in the middle of the dome, across
     ta = foot.bones["talus"].verts
     a = ankle_hinge(foot)

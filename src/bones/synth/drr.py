@@ -7,7 +7,7 @@ attenuation coefficient, and the sum times the step length is the pixel's attenu
 
 Camera convention as in ``bones.stage3.geometry``: origin at the source, z toward the detector,
 x and y along image columns and rows, detector point (mm) = sid * X[:2] / X[2] + c. Pixel (0, 0)
-is the centre of the top-left pixel.
+is the center of the top-left pixel.
 
 The scans stop about 60 mm above the ankle, where real films show much more leg. A volume can
 therefore be continued past one face: points beyond it read the face's slice, slid along a
@@ -29,7 +29,6 @@ from bones.synth.pose import Widening, slide_back, stretch
 @dataclass
 class Volume:
     dens: torch.Tensor  # (X, Y, Z) Hounsfield units + 1000, so 0 = air
-    vox_from_world: np.ndarray  # 4x4: voxel index = M @ world mm
     extend_axis: int | None = None  # voxel axis the leg leaves the volume along
     extend_dir: np.ndarray | None = None  # leg direction in voxel units, pointing out of the volume
     extend_widen: Widening | None = None  # how the continued leg's soft tissue widens (None: constant cross-section)
@@ -90,8 +89,8 @@ def render(
         widest = max(1.0, float(stretch(ext, widen))) if widen is not None else 1.0
         for i in range(3):  # the continued part widens and leans with the leg direction
             if i != k:
-                if widen is not None:  # nothing ends up farther from the centre than this
-                    ci = float(widen.centre[i])
+                if widen is not None:  # nothing ends up farther from the center than this
+                    ci = float(widen.center[i])
                     lo[i], hi[i] = ci + (lo[i] - ci) * widest, ci + (hi[i] - ci) * widest
                 lo[i] += min(0.0, float(t[i]) * ext)
                 hi[i] += max(0.0, float(t[i]) * ext)

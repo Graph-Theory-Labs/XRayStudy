@@ -43,7 +43,6 @@ class FootVolume:
     world_from_vox: np.ndarray  # 4x4, crop voxel index -> world mm (mirrored for left feet)
     extend_axis: int
     extend_dir: np.ndarray  # shin direction in voxel units, pointing out of the volume
-    kept_ml: float
     extend_widen: Widening | None = None  # how the continued leg's soft tissue widens
 
     @property
@@ -122,11 +121,11 @@ def measure_widening(dens: np.ndarray, leg_bone: np.ndarray, axis: int, directio
         return None
     settle = SETTLE_MM / mm_per_slice
     growth = min(per_slice / per_stretch, (MAX_STRETCH - 1.0) / settle)
-    centre = np.insert(c, axis, dens.shape[axis] - 1 if direction[axis] > 0 else 0)
+    center = np.insert(c, axis, dens.shape[axis] - 1 if direction[axis] > 0 else 0)
     lateral = [i for i in range(3) if i != axis]
     metric = np.zeros((3, 3))
     metric[np.ix_(lateral, lateral)] = m
-    return Widening(centre=centre, metric=metric, growth=growth, settle=settle)
+    return Widening(center=center, metric=metric, growth=growth, settle=settle)
 
 
 def fade_top_to_mean(dens: np.ndarray, axis: int, direction: np.ndarray, n: int) -> None:
@@ -149,10 +148,10 @@ def fade_top_to_mean(dens: np.ndarray, axis: int, direction: np.ndarray, n: int)
 
 
 def support(ct: np.ndarray, bone: np.ndarray, near: np.ndarray) -> np.ndarray:
-    """Mask of the cradle: bone-dense material that isn't labelled bone and carries on beyond the foot's reach.
+    """Mask of the cradle: bone-dense material that isn't labeled bone and carries on beyond the foot's reach.
 
     Where a leg or heel rests on the cradle the two form one thick body, which the removal of
-    thin shells in ``isolate`` can't separate. Unlabelled dense pieces that stay within reach of
+    thin shells in ``isolate`` can't separate. Unlabeled dense pieces that stay within reach of
     the bones (sesamoids, calcified vessels) are anatomy and are kept.
     """
     dense = (ct > SUPPORT_HU) & ~ndi.binary_dilation(bone)
@@ -202,8 +201,7 @@ def load_feet(case: str) -> list[FootVolume]:
         out.append(
             FootVolume(
                 foot=foot, landmarks=lm, dens=dens, blend=blend, world_from_vox=world_from_vox,
-                extend_axis=up_axis, extend_dir=up_vox,
-                kept_ml=float(keep.sum() * np.prod(zooms) / 1000.0), extend_widen=widen,
+                extend_axis=up_axis, extend_dir=up_vox, extend_widen=widen,
             )
         )
     return out

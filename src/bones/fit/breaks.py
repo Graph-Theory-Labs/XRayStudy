@@ -54,7 +54,7 @@ class Break:
     carve: Callable[[torch.Tensor, torch.Tensor], torch.Tensor]  # (points, sdf) -> carve field (>0 removes)
     warp: Callable[[torch.Tensor], torch.Tensor] | None  # displacement field in foot frame (mm)
     spacing: float
-    centre: np.ndarray  # foot frame, for the camera
+    center: np.ndarray  # foot frame, for the camera
     info: dict[str, Any]
 
 
@@ -76,7 +76,7 @@ def _sample_sdf(st: F.FitState, bone_name: str, pts: torch.Tensor) -> torch.Tens
 
 
 def mesh_with_break(st: F.FitState, brk: Break, margin: float = 6.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Re-mesh one bone on a fine grid with its break carved; returns foot-frame verts, faces, colours."""
+    """Re-mesh one bone on a fine grid with its break carved; returns foot-frame verts, faces, colors."""
     with torch.no_grad():
         base_v, _ = F.bone_meshes(st, step=2)[brk.bone]
         lo = base_v.min(0) - margin
@@ -98,8 +98,8 @@ def mesh_with_break(st: F.FitState, brk: Break, margin: float = 6.0) -> tuple[np
     verts, faces, _, _ = marching_cubes(field, 0.0, spacing=(brk.spacing,) * 3)
     idx = np.clip(np.rint(verts / brk.spacing).astype(int), 0, np.array(shape) - 1)
     red = near_cut[idx[:, 0], idx[:, 1], idx[:, 2]]
-    colours = np.where(red[:, None], BREAK_RED, BONE_WHITE)
-    return verts + lo, faces, colours
+    colors = np.where(red[:, None], BREAK_RED, BONE_WHITE)
+    return verts + lo, faces, colors
 
 
 # ----- 5th metatarsal ----------------------------------------------------------------
@@ -144,11 +144,11 @@ def mt5_break(st: F.FitState, f: dict[str, Any]) -> Break:
         return normal / np.linalg.norm(normal), between
 
     normal, between = view_plane("polyline_px")
-    centre_rays = [(*_rays_in_foot(st, n, f["views"][n]["centre_px"]), 1.0) for n in views]
-    p_centre, miss = triangulate(centre_rays)
-    # Put the plane through the triangulated centre, but take its position along the bone
+    center_rays = [(*_rays_in_foot(st, n, f["views"][n]["center_px"]), 1.0) for n in views]
+    p_center, miss = triangulate(center_rays)
+    # Put the plane through the triangulated center, but take its position along the bone
     # relative to the measured tuberosity tip (the well-determined direction).
-    p0 = p_centre
+    p0 = p_center
     tilt = float(np.degrees(np.arccos(np.clip(abs(normal @ ax), -1, 1))))
     u = np.cross(normal, ax)
     u /= np.linalg.norm(u)
@@ -166,7 +166,7 @@ def mt5_break(st: F.FitState, f: dict[str, Any]) -> Break:
         meet, meet_miss = triangulate([(*_rays_in_foot(st, n, f["views"][n]["lines_meet_px"]), 1.0) for n in views])
         inner_end, _ = triangulate([(*_rays_in_foot(st, n, f["views"][n]["polyline_px"][0]), 1.0) for n in views])
         inward = inner_end - meet
-        inward -= (inward @ normal) * normal  # along the first cut, towards the cuboid joint
+        inward -= (inward @ normal) * normal  # along the first cut, toward the cuboid joint
         inward /= np.linalg.norm(inward)
         # Where the second cut reaches the inner end, measured along the bone from the first cut.
         line2_inner, _ = triangulate([(*_rays_in_foot(st, n, f["views"][n]["second_polyline_px"][0]), 1.0) for n in views])
@@ -203,9 +203,9 @@ def mt5_break(st: F.FitState, f: dict[str, Any]) -> Break:
         "measured_gap_mm": measured_gap,
         "distance_from_tuberosity_tip_mm": round(dist_from_tip, 1),
         "base_lengthened_by_mm": round(-shift, 1),
-        "centre_rays_miss_mm": np.round(miss, 2).tolist(),
+        "center_rays_miss_mm": np.round(miss, 2).tolist(),
         "method": "Break plane from the two traced lines, each back-projected from its X-ray source (the beam runs "
-        f"almost along a break that shows as a sharp line); through the triangulated break centre; gap drawn {gap:g} mm wide (about 1 mm on the X-rays) "
+        f"almost along a break that shows as a sharp line); through the triangulated break center; gap drawn {gap:g} mm wide (about 1 mm on the X-rays) "
         "so it's easy to see; "
         "bone base lengthened along the bone to reach the tuberosity tip on the X-rays.",
     }
@@ -221,20 +221,20 @@ def mt5_break(st: F.FitState, f: dict[str, Any]) -> Break:
             "the two lines meet, and cut only on the inner side of it, leaving a thin wedge of bone between the cuts. The X-rays "
             "both look from above, so neither cut's up-down slant is measured; both are drawn as seen from above.",
         )
-    return Break(bone="mt5", carve=carve, warp=warp, spacing=0.4, centre=p0, info=info)
+    return Break(bone="mt5", carve=carve, warp=warp, spacing=0.4, center=p0, info=info)
 
 
 # ----- talus --------------------------------------------------------------------------
 def talus_break(st: F.FitState, f: dict[str, Any]) -> Break:
     rays = []
     for n, v in f["views"].items():
-        if v.get("centre_px") and v.get("visible") not in (False, None):
-            o, d = _rays_in_foot(st, n, v["centre_px"])
+        if v.get("center_px") and v.get("visible") not in (False, None):
+            o, d = _rays_in_foot(st, n, v["center_px"])
             rays.append((o, d, 1.0 / float(v.get("uncertainty_mm") or 3.0) ** 2))
     p, miss = triangulate(rays)
     verts, _ = F.bone_meshes(st, step=1)["talus"]
     surf = verts[np.argmin(np.linalg.norm(verts - p, axis=1))]
-    # Talar neck axis: body centre -> head centre.
+    # Talar neck axis: body center -> head center.
     y = verts[:, 1]
     head = verts[y > y.max() - 15].mean(0)
     body = verts[y < np.median(y)].mean(0)
@@ -261,9 +261,9 @@ def talus_break(st: F.FitState, f: dict[str, Any]) -> Break:
         return torch.minimum(torch.minimum(gap / 2 - dn.abs(), half_len + 1.0 - rho), depth + sdf)
 
     return Break(
-        bone="talus", carve=carve, warp=None, spacing=0.4, centre=surf,
+        bone="talus", carve=carve, warp=None, spacing=0.4, center=surf,
         info={
-            "views_used": [n for n, v in f["views"].items() if v.get("centre_px") and v.get("visible") not in (False, None)],
+            "views_used": [n for n, v in f["views"].items() if v.get("center_px") and v.get("visible") not in (False, None)],
             "rays_miss_mm": np.round(miss, 2).tolist(),
             "moved_to_surface_mm": round(float(np.linalg.norm(surf - p)), 1),
             "plane_normal": np.round(neck, 4).tolist(),

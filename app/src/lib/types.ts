@@ -1,7 +1,6 @@
 export type Confidence = 'sure' | 'approx' | 'guess'
 
 export interface ConfidenceLevel {
-  key: string
   sigma_mm: number
   label: string
   hint: string

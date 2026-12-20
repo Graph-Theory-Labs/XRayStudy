@@ -49,7 +49,7 @@ def load_synth(recs: list[dict[str, Any]], ids: list[str]) -> dict[str, Any]:
         if abs(r["pixel_mm"] - PIXEL_MM) > 1e-6:
             raise SystemExit(f"{r['image']} is at {r['pixel_mm']} mm per pixel; the detector needs --pixel-mm {PIXEL_MM}")
         a = tifffile.imread(r["image"])
-        oy, ox = (CANVAS - a.shape[0]) // 2, (CANVAS - a.shape[1]) // 2  # centred on the canvas
+        oy, ox = (CANVAS - a.shape[0]) // 2, (CANVAS - a.shape[1]) // 2  # centered on the canvas
         img[i, oy : oy + a.shape[0], ox : ox + a.shape[1]] = torch.from_numpy(a)
         size[i] = torch.tensor([a.shape[1], a.shape[0]])
         for j, pid in enumerate(ids):
@@ -65,7 +65,7 @@ def load_synth(recs: list[dict[str, Any]], ids: list[str]) -> dict[str, Any]:
 
 
 def augment(img: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor, size: torch.Tensor, gen: torch.Generator) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """img (B, 1, C, C) attenuation with the film centred, xy (B, L, 2) canvas pixels, ok (B, L)."""
+    """img (B, 1, C, C) attenuation with the film centered, xy (B, L, 2) canvas pixels, ok (B, L)."""
     B, dev = img.shape[0], img.device
     u = lambda lo, hi, *shape: torch.rand(*(shape or (B,)), device=dev, generator=gen) * (hi - lo) + lo
     # Geometry: output = c_out + s R (input - c_in).
@@ -78,7 +78,7 @@ def augment(img: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor, size: torch.T
     out = F.grid_sample(img, (2 * src + 1) / CANVAS - 1, mode="bilinear", padding_mode="zeros", align_corners=False)
     xy = torch.einsum("bij,blj->bli", R, xy - c_in[:, None]) + c_out[:, None]
 
-    # Collimator: keep a tilted rectangle around the canvas centre (half the films).
+    # Collimator: keep a tilted rectangle around the canvas center (half the films).
     phi = u(-12, 12) * math.pi / 180
     half = u(120, 235, B, 2)
     half[u(0, 1) < 0.5] = 1e4
@@ -105,7 +105,7 @@ def augment(img: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor, size: torch.T
 
 
 def targets(xy: torch.Tensor) -> torch.Tensor:
-    """Normalised Gaussian maps (B, L, C*C)."""
+    """Normalized Gaussian maps (B, L, C*C)."""
     ax = torch.arange(CANVAS, device=xy.device, dtype=torch.float32)
     gx = torch.exp(-0.5 * ((ax[None, None] - xy[..., 0:1]) / TARGET_SIGMA_PX) ** 2)
     gy = torch.exp(-0.5 * ((ax[None, None] - xy[..., 1:2]) / TARGET_SIGMA_PX) ** 2)
@@ -146,7 +146,7 @@ def load_real(stage1: Path, annotations: Path) -> list[dict[str, Any]]:
         out.append({
             "name": rec["name"], "side": rec["exam"]["side"], "view": f"{rec['exam']['part']}-{rec['view']['code']}",
             "attn": canvas, "factor": f, "offset": (ox, oy),
-            # Pixel centres: big pixel x covers small pixel (x - (f - 1) / 2) / f.
+            # Pixel centers: big pixel x covers small pixel (x - (f - 1) / 2) / f.
             "marks": {k: {"xy": ((v["x"] - (f - 1) / 2) / f + ox, (v["y"] - (f - 1) / 2) / f + oy), "confidence": v["confidence"]} for k, v in marks.items()},
         })
     return out
@@ -174,7 +174,7 @@ def score_real(model: Detector, real: list[dict[str, Any]], ids: list[str], devi
     return rows
 
 
-def summarise(rows: list[dict[str, Any]]) -> dict[str, float]:
+def summarize(rows: list[dict[str, Any]]) -> dict[str, float]:
     e = np.array([r["error_mm"] for r in rows if "error_mm" in r])
     if not len(e):
         return {"n": 0}
@@ -231,7 +231,7 @@ def train(data: Path, out: Path, epochs: int, batch: int, lr: float, seed: int, 
             p = predict(model, img, view)
             errs.append((torch.linalg.norm(p["xy"] - xy, dim=-1) * PIXEL_MM)[ok].cpu())
         e = torch.cat(errs)
-        rs = summarise(score_real(model, real, ids, device)) if real else {}
+        rs = summarize(score_real(model, real, ids, device)) if real else {}
         entry = {
             "epoch": epoch + 1, "loss_where": run[0] / run[2], "loss_there": run[1] / run[2],
             "sim_median_mm": float(e.median()), "sim_within_5mm": float((e <= 5).float().mean()),

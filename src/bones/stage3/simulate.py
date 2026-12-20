@@ -2,10 +2,10 @@
 
 Each simulated subject gets a randomly varied foot shape, view angles drawn around the
 standard positioning, a foot that moves at the ankle between shots, a random height above the
-detector and a central ray near the field centre. Landmarks are projected through the geometry
-of a set of films (sizes and field centres, from the stage 1 manifest or ``standard_manifest``),
-kept only where they'd be visible, given a random confidence and matching click noise, and written in the same
-format the annotation app saves. Truth is returned separately.
+detector and a central ray near the field center. Landmarks are projected through the geometry
+of a set of films (sizes and field centers, from the stage 1 manifest or ``standard_manifest``),
+kept only where they'd be visible, given a random confidence and matching noise, and written in the format of
+``data/stage2/annotations.json``. Truth is returned separately.
 """
 
 from __future__ import annotations

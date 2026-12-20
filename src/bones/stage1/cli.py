@@ -34,7 +34,7 @@ from bones.stage1.preview import contact_sheet, overlay
 
 PIPELINE_VERSION = "0.1.0"
 VIEW_ORDER = {"ap": 1, "oblique": 2, "lateral": 3}
-CENTRAL_RAY_SIGMA_MM = 10.0  # radiographers centre by eye; about a centimetre either way
+CENTRAL_RAY_SIGMA_MM = 10.0  # radiographers center by eye; about a centimeter either way
 CENTRAL_RAY_SIGMA_CLIPPED_MM = 30.0  # field runs off the image along this axis
 
 
@@ -68,7 +68,7 @@ def process(scans: Path, out: Path) -> dict[str, Any]:
         raise SystemExit(f"no .dcm files in {scans}")
     headers = [read_header(p) for p in files]
 
-    # Name images by standard view order (matching png/); record the order they were taken in too.
+    # Name images by standard view order; record the order they were taken in too.
     exams: dict[str, list[dict[str, Any]]] = {}
     for h in headers:
         exams.setdefault(h["exam"]["key"], []).append(h)
@@ -180,7 +180,7 @@ def process(scans: Path, out: Path) -> dict[str, Any]:
             "central_ray": {
                 "value_px": center,
                 "sigma_px": [sig_w / spacing, sig_h / spacing],
-                "method": "centre of the exposed field; assumes the beam was centred on the collimator",
+                "method": "center of the exposed field; assumes the beam was centered on the collimator",
             },
             "markers": [
                 {
@@ -221,7 +221,7 @@ def process(scans: Path, out: Path) -> dict[str, Any]:
         "privacy": "No names or ID numbers are stored here, but the date and time of each exposure are, and every file is "
         "derived from personal health data: keep it local and out of version control.",
         "conventions": {
-            "pixel_coordinates": "x = column, y = row, origin at the centre of the top-left pixel of the "
+            "pixel_coordinates": "x = column, y = row, origin at the center of the top-left pixel of the "
             "canonical image",
             "canonical_orientation": "left-side images are mirrored left-to-right so all look like a right "
             "foot or ankle; no rotation or resampling",

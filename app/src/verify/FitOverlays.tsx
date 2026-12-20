@@ -27,9 +27,9 @@ const shortName = (im: ImageInfo) => `${cap(im.side)} ${im.part} · ${VIEW_NAMES
 const NO_LANDMARKS: Catalog = {
   version: 1,
   confidence_levels: {
-    sure: { key: 'sure', sigma_mm: 1, label: '', hint: '' },
-    approx: { key: 'approx', sigma_mm: 1, label: '', hint: '' },
-    guess: { key: 'guess', sigma_mm: 1, label: '', hint: '' },
+    sure: { sigma_mm: 1, label: '', hint: '' },
+    approx: { sigma_mm: 1, label: '', hint: '' },
+    guess: { sigma_mm: 1, label: '', hint: '' },
   },
   views: [],
   rigid_groups: {},

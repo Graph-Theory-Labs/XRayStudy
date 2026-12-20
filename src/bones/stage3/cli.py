@@ -160,7 +160,7 @@ def cmd_solve(args) -> None:
             "bodies": "x lateral, y anterior, z superior, origin at the top of the talar dome, as in "
             "catalog/foot_template.json. Left sides are solved mirrored (as right feet); flip x to undo.",
             "R_cam_from_leg": "camera coordinates = R @ leg coordinates + t. Foot points first move by the view's "
-            "foot rotation about the ankle centre.",
+            "foot rotation about the ankle center.",
             "sigma": "one standard deviation",
         },
         "sides": {},
@@ -249,7 +249,7 @@ def main(argv: list[str] | None = None) -> None:
     m.add_argument("--seed", type=int, default=0)
     m.add_argument("--out", type=Path, default=None)
     m.set_defaults(func=cmd_simulate)
-    e = sub.add_parser("evaluate", help="measure accuracy and error-bar honesty on simulated subjects")
+    e = sub.add_parser("evaluate", help="measure accuracy and error-bar coverage on simulated subjects")
     e.add_argument("--trials", type=int, default=20)
     e.add_argument("--seed", type=int, default=100)
     e.add_argument("--mc", type=int, default=0)

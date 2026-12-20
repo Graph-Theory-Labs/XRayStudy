@@ -2,7 +2,7 @@
 
 Averages each catalog landmark over the 60 feet (left feet mirrored), in the same frames and
 format as catalog/foot_template.json, and adds the spread between people. The sesamoids aren't
-labelled in the CT data, so they're placed relative to the 1st metatarsal head using the offsets
+labeled in the CT data, so they're placed relative to the 1st metatarsal head using the offsets
 from the hand-made template.
 """
 

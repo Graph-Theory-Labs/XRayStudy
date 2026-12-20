@@ -15,7 +15,7 @@ interface Props {
   onShow: (id: string) => void
 }
 
-/** The fractures, each a button that centres it on this X-ray or opens the X-ray that shows it best. */
+/** The fractures, each a button that centers it on this X-ray or opens the X-ray that shows it best. */
 export function FracturePanel(p: Props) {
   if (!p.sites.length) return null
   return (
@@ -37,7 +37,7 @@ export function FracturePanel(p: Props) {
                 <span className={`tag frac-conf ${f.confidence.replace(' ', '-')}`}>{f.confidence}</span>
               </span>
               <span className="frac-status">{statusOnImage(f, p.info)}</span>
-              <span className="frac-action">{here ? 'Centre it on this X-ray ›' : 'Open the X-ray that shows it best ›'}</span>
+              <span className="frac-action">{here ? 'Center it on this X-ray ›' : 'Open the X-ray that shows it best ›'}</span>
             </button>
             {sel && (seen.length > 0 || possible.length > 0) && (
               <div className="frac-more">

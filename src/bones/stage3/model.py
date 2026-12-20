@@ -6,14 +6,14 @@ Unknowns (all six views of a side are solved together):
   * each view's foot pose relative to the leg (the ankle moves between shots), plus a small
     shift per bone group within the foot.
 
-Fitted to the 2D landmark clicks, weighted by their stated uncertainty, with weak priors from
+Fitted to the landmarks marked on the films, weighted by their stated uncertainty, with weak priors from
 standard positioning (beam direction for each named view), a typical foot shape (the
 template, +-15 mm), a typical height above the detector, the stage 1 central-ray estimate and
 limits on joint motion. The priors also fix the body frames, so angles are reported relative
 to standard anatomical axes as the template defines them.
 
 Uncertainty: a Laplace approximation (inverse of the weighted Gauss-Newton Hessian) and,
-optionally, randomize-then-optimize Monte Carlo: re-solve with clicks and prior means redrawn
+optionally, randomize-then-optimize Monte Carlo: re-solve with marks and prior means redrawn
 from their distributions, which samples the posterior when the problem is close to linear.
 """
 
@@ -230,7 +230,7 @@ class Problem:
         r_cam, r_phi = self.rotations(p)
         out = []
 
-        # Landmark clicks.
+        # Landmark points.
         if len(self.op_v):
             xb = p["X"][self.op_p].copy()
             has = self.op_vg >= 0
@@ -239,7 +239,7 @@ class Problem:
             uv = self.sid[self.op_v, None] * xc[:, :2] / xc[:, 2:3] + self.c0[self.op_v] + p["C"][self.op_v]
             out.append(((uv - tg["uv"]) / self.op_sigma[:, None]).ravel())
 
-        # Shaft lines: both ends of the 3D segment should project onto the clicked 2D line.
+        # Shaft lines: both ends of the 3D segment should project onto the marked 2D line.
         if len(self.ol_v):
             P = p["L"][self.ol_l, :3]
             d = self.line_dirs(p["L"])[self.ol_l]
@@ -350,11 +350,11 @@ class Problem:
             z = view.sid - HEIGHT_PRIOR_MM[0]
             if sel.any():
                 xy = (uv.mean(0) - view.c0) * z / view.sid
-                centre = xt.mean(0)
+                center = xt.mean(0)
             else:
                 xy = np.zeros(2)
-                centre = self.ref_body[view.body]
-            p["T"][v] = np.array([*xy, z]) - r @ centre
+                center = self.ref_body[view.body]
+            p["T"][v] = np.array([*xy, z]) - r @ center
             if rng is not None:
                 p["PHI"][v] = rng.normal(0, 5 * g.DEG, 3)
         self.r_init = np.array(r_init).reshape(-1, 3, 3)

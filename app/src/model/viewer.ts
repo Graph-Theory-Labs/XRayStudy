@@ -1,7 +1,7 @@
 /**
  * Imperative three.js viewer for the foot model, rendered with WebGPU (WebGL 2 fallback).
  *
- * Model space is glTF: x lateral, y up, -z toward the toes, metres. Landmarks from the
+ * Model space is glTF: x lateral, y up, -z toward the toes, meters. Landmarks from the
  * pipeline (x lateral, y anterior, z up, mm) are converted with toGltf().
  */
 import * as THREE from 'three/webgpu'
@@ -20,9 +20,9 @@ export interface FractureMarker {
   id: string
   kind: 'ring' | 'spot'
   label: string
-  centre: Vec3 // glTF metres
+  center: Vec3 // glTF meters
   axis?: Vec3
-  radius: number // metres
+  radius: number // meters
 }
 
 const COLORS = {
@@ -39,9 +39,9 @@ const LEG = new Set(['tibia', 'fibula'])
 const SEE_THROUGH = 0.35
 
 /**
- * Turn a bone's vertex colours into RGBA: break surfaces (red: low green) opaque, the rest at
+ * Turn a bone's vertex colors into RGBA: break surfaces (red: low green) opaque, the rest at
  * SEE_THROUGH. Alpha only counts while the material is transparent, so normal view is unchanged.
- * Returns false for bones without vertex colours.
+ * Returns false for bones without vertex colors.
  */
 function withBreakAlpha(geometry: THREE.BufferGeometry): boolean {
   const col = geometry.getAttribute('color')
@@ -148,7 +148,7 @@ export class FootViewer {
       const mesh = obj as THREE.Mesh
       if (!mesh.isMesh) return
       const name = mesh.name || mesh.parent?.name || `bone_${this.bones.size}`
-      // Fractured bones carry per-vertex colours: the break surfaces are red. Give them an alpha
+      // Fractured bones carry per-vertex colors: the break surfaces are red. Give them an alpha
       // too, so in see-through mode the breaks stay solid while the rest of the bone fades, and
       // you can see how deep they go.
       const breaks = withBreakAlpha(mesh.geometry)
@@ -170,17 +170,17 @@ export class FootViewer {
   /** Place the camera to see the whole model from the front-outer side, and remember it. */
   frame(): void {
     const box = new THREE.Box3().setFromObject(this.root)
-    const centre = box.getCenter(new THREE.Vector3())
+    const center = box.getCenter(new THREE.Vector3())
     const size = box.getSize(new THREE.Vector3()).length()
     const dir = new THREE.Vector3(0.75, 0.42, -0.6).normalize()
-    this.home = { position: centre.clone().addScaledVector(dir, size * 1.45), target: centre }
+    this.home = { position: center.clone().addScaledVector(dir, size * 1.45), target: center }
     this.resetView()
   }
 
-  /** Turn the camera toward a point and move in to ``distance`` metres from it. */
-  focusOn(centre: Vec3, distance = 0.11, sideOnTo?: Vec3, viewFrom?: Vec3): void {
-    const target = new THREE.Vector3(...centre).applyMatrix4(this.root.matrixWorld)
-    // Look from outside the foot: from the model's centre out through the point, tilted up a little.
+  /** Turn the camera toward a point and move in to ``distance`` meters from it. */
+  focusOn(center: Vec3, distance = 0.11, sideOnTo?: Vec3, viewFrom?: Vec3): void {
+    const target = new THREE.Vector3(...center).applyMatrix4(this.root.matrixWorld)
+    // Look from outside the foot: from the model's center out through the point, tilted up a little.
     const mid = new THREE.Box3().setFromObject(this.root).getCenter(new THREE.Vector3())
     const out = target.clone().sub(mid)
     out.y = 0
@@ -265,7 +265,7 @@ export class FootViewer {
     }
     for (const f of markers ?? []) {
       const g = new THREE.Group()
-      g.position.set(...f.centre)
+      g.position.set(...f.center)
       const tag = { kind: 'fracture', name: f.label, id: f.id }
       const solid = new THREE.MeshStandardMaterial({ color: COLORS.fracture, emissive: COLORS.fracture, emissiveIntensity: 0.45, roughness: 0.5 })
       if (f.kind === 'ring' && f.axis) {
@@ -391,7 +391,7 @@ export class FootViewer {
 
   private onDown = (e: PointerEvent): void => {
     // On touch, note what's under the finger as it lands: any drift before it lifts also turns the view,
-    // which can slide a neighbouring bone under it.
+    // which can slide a neighboring bone under it.
     this.downAt = { x: e.clientX, y: e.clientY, hit: e.pointerType === 'touch' ? this.pickHit(e) : undefined }
     // Taking hold of the view stops a glide in progress.
     this.glide = null

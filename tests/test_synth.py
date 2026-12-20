@@ -9,8 +9,8 @@ from bones.synth.volume import isolate
 def _camera(spacing: float, shape: tuple[int, int, int], depth: float = 900.0) -> np.ndarray:
     """Camera looking along world +z at the middle of a volume whose voxel i sits at world i * spacing."""
     m = np.eye(4)
-    centre = (np.array(shape) - 1) * spacing / 2
-    m[:3, 3] = [-centre[0], -centre[1], depth - centre[2]]
+    center = (np.array(shape) - 1) * spacing / 2
+    m[:3, 3] = [-center[0], -center[1], depth - center[2]]
     return m
 
 
@@ -21,7 +21,7 @@ def _view(cam: np.ndarray, rows: int = 81, cols: int = 81, pixel_mm: float = 0.5
 
 def _render(dens: np.ndarray, spacing: float, view: View, **kw) -> np.ndarray:
     world_from_vox = np.diag([spacing, spacing, spacing, 1.0])
-    vol = drr.Volume(torch.as_tensor(dens), np.linalg.inv(world_from_vox), kw.pop("extend_axis", None), kw.pop("extend_dir", None))
+    vol = drr.Volume(torch.as_tensor(dens), kw.pop("extend_axis", None), kw.pop("extend_dir", None))
     vox_from_cam = np.linalg.inv(world_from_vox) @ np.linalg.inv(view.cam_from_world)
     return drr.render(vol, vox_from_cam, SID_MM, view.principal_mm, view.shape, view.pixel_mm, **kw).numpy()
 
@@ -30,7 +30,7 @@ def test_water_cube_attenuates_by_its_thickness():
     dens = np.full((30, 30, 30), 1000.0, np.float32)  # water
     view = _view(_camera(1.0, dens.shape))
     img = _render(dens, 1.0, view, mu_water=0.02, bone_gain=1.0, n_samples=256)
-    assert abs(img[40, 40] - 0.02 * 29) < 0.02  # 29 mm between the first and last voxel centres
+    assert abs(img[40, 40] - 0.02 * 29) < 0.02  # 29 mm between the first and last voxel centers
     assert img[0, 0] == 0  # outside the cube's shadow
 
 
@@ -94,7 +94,7 @@ def test_isolate_drops_the_cradle_the_leg_rests_on_but_keeps_dense_spots_inside_
     own = np.zeros(ct.shape, bool)
     own[26:34, 16:24, 12:28] = True
     ct[own] = 800.0
-    ct[24:27, 12:15, 18:21] = 600.0  # an unlabelled dense spot inside the foot (a sesamoid)
+    ct[24:27, 12:15, 18:21] = 600.0  # an unlabeled dense spot inside the foot (a sesamoid)
     ct[40:43, 5:135, :] = 400.0  # a 3 mm cradle wall, flat against the skin and running on far past the foot
     keep = isolate(ct, own, np.zeros(ct.shape, bool), np.ones(3))
     assert not keep[40:43].any()
@@ -104,7 +104,7 @@ def test_isolate_drops_the_cradle_the_leg_rests_on_but_keeps_dense_spots_inside_
 
 def test_bending_moves_the_foot_rigidly_and_leaves_the_leg():
     from bones.stage3 import geometry as g
-    from bones.synth.pose import blend_weights, flexion_deg, warp
+    from bones.synth.pose import blend_weights, warp
 
     dens = np.zeros((30, 60, 50), np.float32)
     leg = np.zeros(dens.shape, bool)
@@ -116,8 +116,8 @@ def test_bending_moves_the_foot_rigidly_and_leaves_the_leg():
     weight = blend_weights(leg, foot, np.ones(3))
     assert weight[leg].max() == 0 and weight[foot].min() == 1
 
-    centre, axis, angle = np.array([15.0, 11.0, 23.0]), np.array([1.0, 0.0, 0.0]), 30 * g.DEG
-    out, world_from_vox = warp(torch.as_tensor(dens), torch.as_tensor(weight), np.eye(4), centre, axis, angle)
+    center, axis, angle = np.array([15.0, 11.0, 23.0]), np.array([1.0, 0.0, 0.0]), 30 * g.DEG
+    out, world_from_vox = warp(torch.as_tensor(dens), torch.as_tensor(weight), np.eye(4), center, axis, angle)
     out = out.numpy()
     inv = np.linalg.inv(world_from_vox)
 
@@ -126,8 +126,8 @@ def test_bending_moves_the_foot_rigidly_and_leaves_the_leg():
 
     r = g.rot(axis * angle)
     toe, shin = np.array([15.0, 36.0, 15.0]), np.array([15.0, 11.0, 40.0])
-    assert at(centre + r @ (toe - centre)) > 1900  # the toe end of the foot bone arrived, turned upward
-    assert (centre + r @ (toe - centre))[2] > toe[2] + 5
+    assert at(center + r @ (toe - center)) > 1900  # the toe end of the foot bone arrived, turned upward
+    assert (center + r @ (toe - center))[2] > toe[2] + 5
     assert at(shin) > 1900  # the shin hasn't moved
     assert at(toe) < 1500  # and the foot bone has left its old place
     # Bone volume is kept to within the resampling blur.
@@ -144,9 +144,9 @@ def test_flexion_is_zero_when_the_frames_coincide():
     assert abs(flexion_deg(eye, pointed) + 30) < 1e-6
 
 
-def _disc(shape: tuple[int, int], centre: tuple[float, float], radius: float) -> np.ndarray:
+def _disc(shape: tuple[int, int], center: tuple[float, float], radius: float) -> np.ndarray:
     i, j = np.indices(shape)
-    return (i - centre[0]) ** 2 + (j - centre[1]) ** 2 <= radius**2
+    return (i - center[0]) ** 2 + (j - center[1]) ** 2 <= radius**2
 
 
 def test_continued_leg_stretches_only_what_lies_outside_the_bone_ellipse():
@@ -154,11 +154,11 @@ def test_continued_leg_stretches_only_what_lies_outside_the_bone_ellipse():
 
     shape, lean = torch.tensor([40.0, 40.0, 40.0]), torch.tensor([0.0, 1.0, 0.0])
     metric = np.diag([1 / 5.0**2, 0.0, 1 / 5.0**2])  # a circle of radius 5 in the face
-    widen = Widening(centre=np.array([20.0, 39.0, 20.0]), metric=metric, growth=0.01, settle=50.0)
+    widen = Widening(center=np.array([20.0, 39.0, 20.0]), metric=metric, growth=0.01, settle=50.0)
     pts = torch.tensor([[23.0, 59.0, 20.0], [32.0, 59.0, 20.0], [32.0, 30.0, 20.0]])  # inside, outside, not past the face
     out = slide_back(pts, shape, 1, lean, widen)
     s = float(stretch(torch.tensor(20.0), widen))
-    assert 1.15 < s < 1.2  # 20 voxels at 1% each, already levelling off
+    assert 1.15 < s < 1.2  # 20 voxels at 1% each, already leveling off
     assert torch.allclose(out[0], torch.tensor([23.0, 39.0, 20.0]))
     assert torch.allclose(out[1], torch.tensor([20.0 + 5.0 + 7.0 / s, 39.0, 20.0]), atol=1e-4)
     assert torch.equal(out[2], pts[2])
@@ -173,11 +173,11 @@ def test_widened_leg_casts_a_wider_shadow_with_the_same_bone():
     dens[_disc((60, 60), (29.5, 29.5), 4)[:, None, :].repeat(40, 1)] = 2000.0  # with a bone down the middle
     view = _view(_camera(1.0, dens.shape), rows=301, cols=161)
     metric = np.diag([1 / 6.0**2, 0.0, 1 / 6.0**2])
-    widen = Widening(centre=np.array([29.5, 39.0, 29.5]), metric=metric, growth=0.02, settle=30.0)
+    widen = Widening(center=np.array([29.5, 39.0, 29.5]), metric=metric, growth=0.02, settle=30.0)
     vox_from_cam = np.linalg.inv(view.cam_from_world)
 
     def shoot(w, bone_gain=1.0):
-        vol = drr.Volume(torch.as_tensor(dens), np.eye(4), 1, np.array([0.0, 1.0, 0.0]), w)
+        vol = drr.Volume(torch.as_tensor(dens), 1, np.array([0.0, 1.0, 0.0]), w)
         return drr.render(vol, vox_from_cam, SID_MM, view.principal_mm, view.shape, view.pixel_mm, mu_water=0.02, bone_gain=bone_gain, extend_mm=40.0, n_samples=768).numpy()
 
     plain, wide = shoot(None), shoot(widen)
@@ -200,7 +200,7 @@ def test_widening_is_measured_from_the_top_of_the_scan():
         dens[:, :, z][_disc((80, 80), (40, 40), 20 + 0.2 * z)] = 1000.0  # soft tissue widening by 1% a slice at the top
         bone[:, :, z] = _disc((80, 80), (40, 40), 6)
     w = measure_widening(dens, bone, 2, up, mm_per_slice=1.0)
-    assert np.allclose(w.centre, [40, 40, 39], atol=0.2)
+    assert np.allclose(w.center, [40, 40, 39], atol=0.2)
     edge = np.array([6.6, 0.0, 0.0])
     assert abs(edge @ w.metric @ edge - 1) < 0.15  # the ellipse clears the bone by a tenth
     # One slice on, the skin (27.8 voxels out) should be 0.2 voxels farther out.

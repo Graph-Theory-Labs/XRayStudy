@@ -5,16 +5,6 @@ import { apiUrl } from '../lib/api'
 export type Side = 'left' | 'right'
 export const SIDES: Side[] = ['left', 'right']
 
-export interface BoneStats {
-  instances: number
-  mean_volume_ml: number
-  icp_rms_mm_median?: number
-  variance_explained_by_mode: number[]
-}
-export interface Summary {
-  bones: Record<string, BoneStats>
-  feet: string[]
-}
 export interface FitReport {
   side: string
   mode?: string
@@ -62,10 +52,10 @@ export interface Fracture {
   views_used: string[]
   ray_miss_mm: number[]
   uncertainty_mm: number
-  centre_gltf: Vec3
+  center_gltf: Vec3
   axis_gltf?: Vec3
   view_dir_gltf?: Vec3
-  /** Camera distance for "Zoom to it" (metres); defaults depend on the bone. */
+  /** Camera distance for "Zoom to it" (meters); defaults depend on the bone. */
   zoom_distance_m?: number
   radius_m: number
   note: string

@@ -57,7 +57,7 @@ export function loadImage(name: string): Promise<RawImage> {
       const [band] = (await img.readRasters()) as unknown as Uint16Array[]
       const pixels = band instanceof Uint16Array ? band : Uint16Array.from(band as ArrayLike<number>)
 
-      // Labels are small integers; keep the browser from colour-managing them.
+      // Labels are small integers; keep the browser from color-managing them.
       const bitmap = await createImageBitmap(labelBlob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
       const ctx = canvas.getContext('2d')

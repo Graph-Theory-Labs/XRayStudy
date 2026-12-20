@@ -52,7 +52,7 @@ def to_attenuation(v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
     The contrast curve is unknown, so this is a straight line from the background level to the
     bright end, scaled to the range the project's own films have (about 4.5 at the densest part).
-    The detector and the fit both normalise brightness, so only the shape matters.
+    The detector and the fit both normalize brightness, so only the shape matters.
     """
     v = v.astype(np.float32)
     valid = v > 0  # zero = padding outside the film
@@ -103,7 +103,7 @@ def cmd_prep(args) -> None:
                 "view": {"code": code, "label": fname},
                 "geometry": {"rows": h, "cols": w, "pixel_spacing_mm": [spacing, spacing], "imager_pixel_spacing_mm": [spacing, spacing],
                              "source_to_detector_mm": ASSUMED_SID_MM, "note": "source distance assumed; not in the file"},
-                "central_ray": {"value_px": [(w - 1) / 2, (h - 1) / 2], "sigma_px": [15 / spacing, 15 / spacing], "method": "image centre"},
+                "central_ray": {"value_px": [(w - 1) / 2, (h - 1) / 2], "sigma_px": [15 / spacing, 15 / spacing], "method": "image center"},
                 "canonical": {"mirrored": side == "left", "matrix_canonical_from_original": [[-1.0, 0, w - 1.0], [0, 1.0, 0], [0, 0, 1.0]] if side == "left" else np.eye(3).tolist()},
                 "outputs": {"attenuation": f"images/{name}.attn.tif", "labels": f"masks/{name}.labels.png"},
             })
@@ -113,7 +113,7 @@ def cmd_prep(args) -> None:
 
 # ----- detect -------------------------------------------------------------------------------
 def confidence(sigma_mm: float) -> str | None:
-    """The detector's spread -> the hand-marking confidence level stage 3 understands."""
+    """The detector's spread -> a confidence level stage 3 understands."""
     if sigma_mm <= 1.5:
         return "sure"
     if sigma_mm <= 4.0:
@@ -157,10 +157,10 @@ def cmd_detect(args) -> None:
             ann["images"][r["name"]] = {"points": pts, "lines": {}}
             im = Image.fromarray(display(r["attn"])).convert("RGB").resize((960, 960), Image.Resampling.LANCZOS)
             d = ImageDraw.Draw(im)
-            colour = {"sure": (60, 255, 60), "approx": (255, 220, 0), "guess": (255, 80, 80)}
+            color = {"sure": (60, 255, 60), "approx": (255, 220, 0), "guess": (255, 80, 80)}
             for pid, p in pts.items():
                 x, y = ((p["x"] - (f - 1) / 2) / f + ox) * 2 + 0.5, ((p["y"] - (f - 1) / 2) / f + oy) * 2 + 0.5
-                d.ellipse([x - 4, y - 4, x + 4, y + 4], outline=colour[p["confidence"]], width=2)
+                d.ellipse([x - 4, y - 4, x + 4, y + 4], outline=color[p["confidence"]], width=2)
                 d.text((x + 6, y - 5), pid.replace("tibia_", "tib_").replace("talus_", "tal_"), fill=(255, 255, 255))
             d.text((ox * 2 + 6, oy * 2 + 6), r["name"], fill=(255, 255, 255))
             tiles.append(im.crop((ox * 2, oy * 2, 960 - ox * 2, 960 - oy * 2)))

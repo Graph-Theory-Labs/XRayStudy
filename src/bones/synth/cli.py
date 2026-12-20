@@ -71,7 +71,7 @@ def cmd_generate(args) -> None:
             del src
     meta = {
         "about": "Simulated X-rays (attenuation in nepers, 0 = open air) of CT feet, with true landmark pixel positions "
-        "(x = column, y = row, origin at the centre of the top-left pixel). Left feet are mirrored to right.",
+        "(x = column, y = row, origin at the center of the top-left pixel). Left feet are mirrored to right.",
         "license": LICENSE, "catalog_version": catalog["version"], "seed": args.seed, "images": records,
     }
     (out / "labels.json").write_text(json.dumps(meta))

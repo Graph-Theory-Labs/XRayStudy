@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "about": "Anatomical landmarks marked by hand in stage 2. Shared by the annotation app and the Python pipeline. Contains no personal data.",
+  "about": "The anatomical landmarks marked in stage 2, used by the pipeline and the app.",
   "confidence_levels": {
-    "sure": { "key": "1", "sigma_mm": 0.75, "label": "Sure", "hint": "Clearly visible, placed within about a millimetre" },
-    "approx": { "key": "2", "sigma_mm": 2.0, "label": "Approximate", "hint": "Visible but blurry or partly hidden by other bones" },
-    "guess": { "key": "3", "sigma_mm": 5.0, "label": "Rough guess", "hint": "Mostly hidden; placed from the surrounding shapes" }
+    "sure": { "sigma_mm": 0.75, "label": "Sure", "hint": "Clearly visible, placed within about a millimeter" },
+    "approx": { "sigma_mm": 2.0, "label": "Approximate", "hint": "Visible but blurry or partly hidden by other bones" },
+    "guess": { "sigma_mm": 5.0, "label": "Rough guess", "hint": "Mostly hidden; placed from the surrounding shapes" }
   },
   "views": ["foot-ap", "foot-oblique", "foot-lateral", "ankle-ap", "ankle-oblique", "ankle-lateral"],
   "rigid_groups": {
@@ -99,52 +99,52 @@
     },
     {
       "id": "mt1_base", "group": "mt1", "name": "1st metatarsal base",
-      "description": "Centre of the back end of the big toe's long foot bone, where it meets the midfoot.",
+      "description": "Center of the back end of the big toe's long foot bone, where it meets the midfoot.",
       "views": ["foot-ap", "foot-oblique"]
     },
     {
       "id": "mt1_head", "group": "mt1", "name": "1st metatarsal head",
-      "description": "Centre of the rounded front end of the big toe's long foot bone.",
+      "description": "Center of the rounded front end of the big toe's long foot bone.",
       "views": ["foot-ap", "foot-oblique", "foot-lateral"]
     },
     {
       "id": "mt2_base", "group": "mt2", "name": "2nd metatarsal base",
-      "description": "Centre of the back end of the 2nd long foot bone (counting from the big toe).",
+      "description": "Center of the back end of the 2nd long foot bone (counting from the big toe).",
       "views": ["foot-ap", "foot-oblique"]
     },
     {
       "id": "mt2_head", "group": "mt2", "name": "2nd metatarsal head",
-      "description": "Centre of the rounded front end of the 2nd long foot bone.",
+      "description": "Center of the rounded front end of the 2nd long foot bone.",
       "views": ["foot-ap", "foot-oblique"]
     },
     {
       "id": "mt3_base", "group": "mt3", "name": "3rd metatarsal base",
-      "description": "Centre of the back end of the 3rd long foot bone.",
+      "description": "Center of the back end of the 3rd long foot bone.",
       "views": ["foot-ap", "foot-oblique"]
     },
     {
       "id": "mt3_head", "group": "mt3", "name": "3rd metatarsal head",
-      "description": "Centre of the rounded front end of the 3rd long foot bone.",
+      "description": "Center of the rounded front end of the 3rd long foot bone.",
       "views": ["foot-ap", "foot-oblique"]
     },
     {
       "id": "mt4_base", "group": "mt4", "name": "4th metatarsal base",
-      "description": "Centre of the back end of the 4th long foot bone.",
+      "description": "Center of the back end of the 4th long foot bone.",
       "views": ["foot-ap", "foot-oblique"]
     },
     {
       "id": "mt4_head", "group": "mt4", "name": "4th metatarsal head",
-      "description": "Centre of the rounded front end of the 4th long foot bone.",
+      "description": "Center of the rounded front end of the 4th long foot bone.",
       "views": ["foot-ap", "foot-oblique"]
     },
     {
       "id": "mt5_base", "group": "mt5", "name": "5th metatarsal base",
-      "description": "Centre of the back end of the little toe's long foot bone.",
+      "description": "Center of the back end of the little toe's long foot bone.",
       "views": ["foot-ap", "foot-oblique"]
     },
     {
       "id": "mt5_head", "group": "mt5", "name": "5th metatarsal head",
-      "description": "Centre of the rounded front end of the little toe's long foot bone.",
+      "description": "Center of the rounded front end of the little toe's long foot bone.",
       "views": ["foot-ap", "foot-oblique", "foot-lateral"]
     },
     {
@@ -154,12 +154,12 @@
     },
     {
       "id": "sesamoid_inner", "group": "sesamoids", "name": "Inner sesamoid",
-      "description": "Centre of the inner of the two small round bones under the front end of the big toe's long foot bone.",
+      "description": "Center of the inner of the two small round bones under the front end of the big toe's long foot bone.",
       "views": ["foot-ap", "foot-oblique"]
     },
     {
       "id": "sesamoid_outer", "group": "sesamoids", "name": "Outer sesamoid",
-      "description": "Centre of the outer of the two small round bones under the front end of the big toe's long foot bone.",
+      "description": "Center of the outer of the two small round bones under the front end of the big toe's long foot bone.",
       "views": ["foot-ap", "foot-oblique"]
     },
     {

@@ -2,20 +2,19 @@
 
 1. Landmark placement: the atlas is scaled to the foot's size (from stage 3) and each bone is
    shifted (and, with 3+ landmarks, turned) toward the stage 3 landmark estimates. Bones without
-   landmarks follow their neighbours.
+   landmarks follow their neighbors.
 2. Image refinement: bone shapes (first 5 modes), bone positions, the cameras and the foot's
    pose in each shot are adjusted so simulated X-rays match the real ones. The foot's overall
    size is not: a bigger foot further from the detector casts the same shadow, so the images
    can't tell size from magnification. Size stays at the stage 3 value and each view gets a
    free distance along its beam (``cam_depth``) to take up the magnification instead. Images are compared
-   after high-pass filtering (bone edges), by normalised cross-correlation, inside the area the
-   modelled bones cover, away from the skin outline and the upper leg (which the atlas lacks).
+   after high-pass filtering (bone edges), by normalized cross-correlation, inside the area the
+   modeled bones cover, away from the skin outline and the upper leg (which the atlas lacks).
    Toes are left out: they curl differently in every shot.
 """
 
 from __future__ import annotations
 
-import json
 import math
 import time
 from dataclasses import dataclass, field
@@ -27,13 +26,12 @@ import torch
 import torch.nn.functional as F
 
 from bones.atlas.feet import BONES
-from bones.fit.render import AtlasBone, axis_angle, load_bones, render_view
-from bones.fit.scene import LANDMARK_BONE, TOES, Side, View, load_side
+from bones.fit.render import AtlasBone, axis_angle, render_view
+from bones.fit.scene import LANDMARK_BONE, TOES, Side, View
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 FIT_BONES = tuple(b for b in BONES if b not in TOES)
 LEG_LIMIT_MM = 45.0
-HP_SIGMA_MM = 5.0
 
 # Prior standard deviations (relative to the landmark placement / stage 3 solution).
 SIG_BONE_ROT = math.radians(4.0)
@@ -51,14 +49,14 @@ DATA_WEIGHT = 60.0  # per view, on (1 - correlation)
 def landmark_placement(side: Side, bones: dict[str, AtlasBone]) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     s = side.scale
     out: dict[str, tuple[np.ndarray, np.ndarray]] = {}
-    centres = {n: b.centre.cpu().numpy() * s for n, b in bones.items()}
+    centers = {n: b.center.cpu().numpy() * s for n, b in bones.items()}
     for name in bones:
         ids = [k for k, b in LANDMARK_BONE.items() if b == name and k in side.landmarks and k in side.template]
         if not ids:
             continue
         src = np.array([side.template[k] * s for k in ids])
         dst = np.array([side.landmarks[k] for k in ids])
-        c = centres[name]
+        c = centers[name]
         n = len(ids)
         rv = np.zeros(3)
         if n >= 3:
@@ -74,12 +72,12 @@ def landmark_placement(side: Side, bones: dict[str, AtlasBone]) -> dict[str, tup
         else:
             t = (dst - src).mean(0) * (n / (n + 1))
         out[name] = (rv, t)
-    # Bones without landmarks follow their neighbours (inverse-distance weighting).
+    # Bones without landmarks follow their neighbors (inverse-distance weighting).
     known = list(out)
     for name in bones:
         if name in out:
             continue
-        w = np.array([1.0 / (np.sum((centres[name] - centres[k]) ** 2) + 400.0) for k in known])
+        w = np.array([1.0 / (np.sum((centers[name] - centers[k]) ** 2) + 400.0) for k in known])
         t = np.sum([wi * out[k][1] for wi, k in zip(w, known)], axis=0) / w.sum()
         out[name] = (np.zeros(3), t)
     return out
@@ -266,7 +264,7 @@ def prior_loss(st: FitState) -> torch.Tensor:
     return 0.5 * torch.stack(terms).sum()
 
 
-def optimise(st: FitState, iters: int, sc: Scale, views: list[int] | None = None, log=print, train=None) -> None:
+def optimize(st: FitState, iters: int, sc: Scale, views: list[int] | None = None, log=print, train=None) -> None:
     """Adam on the selected parameters (``train(name) -> bool``; default all) against ``views``."""
     views = list(range(len(st.views))) if views is None else views
     train = train or (lambda k: True)
@@ -335,7 +333,7 @@ MODES = {
     # Bones stay where the landmarks put them; only shape modes and the per-shot camera
     # (including its distance) and foot pose are refined.
     "conservative": lambda k: k != "log_scale" and not (k.startswith("rot:") or k.startswith("trans:")),
-    # The old behaviour, kept for comparison: size is refined too and drifts with magnification.
+    # For comparison: size is refined too, and drifts with magnification.
     "conservative-free-size": lambda k: not (k.startswith("rot:") or k.startswith("trans:")),
 }
 
@@ -343,14 +341,14 @@ MODES = {
 def fit_side(st: FitState, iters: tuple[int, ...] = (40, 40, 40), views: list[int] | None = None, log=print, mode: str = "full") -> None:
     for sc, n in zip(SCHEDULE, iters):
         log(f"  scale: high-pass {sc.hp_mm:g} mm, smooth {sc.smooth_mm:g} mm, {n} iterations")
-        optimise(st, n, sc, views=views, log=log, train=MODES[mode])
+        optimize(st, n, sc, views=views, log=log, train=MODES[mode])
 
 
 def register_view(st: FitState, i: int, iters: tuple[int, ...] = (25, 25, 25), log=lambda s: None) -> float:
     """Re-align one view's camera and foot pose with the bones frozen; return its correlation."""
     names = view_params(i)
     for sc, n in zip(SCHEDULE, iters):
-        optimise(st, n, sc, views=[i], log=log, train=lambda k: k in names)
+        optimize(st, n, sc, views=[i], log=log, train=lambda k: k in names)
     return scores(st, FINE, [i])[0]
 
 

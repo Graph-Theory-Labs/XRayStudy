@@ -9,10 +9,10 @@
  * - Stage 3 cameras: camera = R @ leg + t, origin at the X-ray source, z toward the detector,
  *   x and y along the image's columns and rows as seen from the source. Foot views first move
  *   the foot by that shot's foot rotation (flexion, eversion, adduction, a rotation vector in
- *   degrees) about the ankle centre; its small shift (+-3 mm) isn't stored, so it is left out.
+ *   degrees) about the ankle center; its small shift (+-3 mm) isn't stored, so it is left out.
  * - Body frame: x lateral, y anterior, z up, mm, origin at the top of the talar dome. Left sides
  *   are solved mirrored (as right feet), so x is flipped back here.
- * - glTF, as the fitted <side>_foot.glb: (x, z, -y) / 1000, metres; toes toward -z.
+ * - glTF, as the fitted <side>_foot.glb: (x, z, -y) / 1000, meters; toes toward -z.
  *
  * Each view's beam is relative to its own body (leg for the ankle views, foot for the foot
  * views), as stage 3 reports its angles; the model shows the two bodies with the ankle at 90
@@ -50,7 +50,7 @@ export interface CameraView {
   /** Which way the beam swings for a larger angle, and for a larger tilt (unit, glTF). */
   angleSwing: Vec3
   tiltSwing: Vec3
-  /** The X-ray source, glTF metres. The beam's centre line runs from here along `beam`. */
+  /** The X-ray source, glTF meters. The beam's center line runs from here along `beam`. */
   source: Vec3
   /** Image width / height. */
   aspect: number
@@ -149,10 +149,10 @@ const r2 = (x: number) => Math.round(x * 100) / 100
  * The camera views of each side, in the model's frame.
  *
  * @param geometry  data/stage3/geometry.json
- * @param ankleCentre  ankle_center of catalog/foot_template.json (the template stage 3 used), mm
+ * @param ankleCenter  ankle_center of catalog/foot_template.json (the template stage 3 used), mm
  * @param aspects  image width / height by image name (from the stage 1 manifest)
  */
-export function trimCameraViews(geometry: unknown, ankleCentre: number[], aspects: Record<string, number>): CameraViews {
+export function trimCameraViews(geometry: unknown, ankleCenter: number[], aspects: Record<string, number>): CameraViews {
   const g = geometry as Geometry
   const out: CameraViews = {
     about:
@@ -177,7 +177,7 @@ export function trimCameraViews(geometry: unknown, ankleCentre: number[], aspect
         const f = v.foot_relative_to_leg_deg
         const rphi = rotvec([f.flexion.value * DEG, f.eversion.value * DEG, f.adduction.value * DEG])
         rel = matmul(R, rphi)
-        source = add(mulT(rphi, sub(source, ankleCentre)), ankleCentre)
+        source = add(mulT(rphi, sub(source, ankleCenter)), ankleCenter)
       }
       // Rows of rel: the camera's x (image right), y (image down) and z (beam) in body coordinates.
       // Mirroring the left side back makes that frame left-handed; flipping the image right-left

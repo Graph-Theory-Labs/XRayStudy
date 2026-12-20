@@ -10,14 +10,13 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import tifffile
 from PIL import Image
 from scipy import ndimage as ndi
 
-from bones.atlas.feet import BONES, LEG_BONES
+from bones.atlas.feet import BONES
 from bones.stage2.ingest import ingest
 from bones.stage3 import geometry as g
 from bones.stage3.model import Problem
@@ -44,12 +43,12 @@ class View:
     principal: np.ndarray  # detector mm
     r_cam_leg: np.ndarray
     t_cam: np.ndarray
-    phi: np.ndarray  # foot rotation vector about the ankle centre, leg frame
+    phi: np.ndarray  # foot rotation vector about the ankle center, leg frame
     tau: np.ndarray
     image: np.ndarray  # attenuation, nepers, at fit resolution (NaN = unusable)
     anatomy: np.ndarray  # bool
-    skin_band: np.ndarray  # bool: near the skin outline (soft-tissue edge, not modelled)
-    u: np.ndarray  # detector mm of pixel centres, columns
+    skin_band: np.ndarray  # bool: near the skin outline (soft-tissue edge, not modeled)
+    u: np.ndarray  # detector mm of pixel centers, columns
     v: np.ndarray  # rows
     pixel_mm: float
 

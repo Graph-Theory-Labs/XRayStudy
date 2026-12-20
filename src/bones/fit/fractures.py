@@ -97,9 +97,9 @@ def place(st: F.FitState, findings: dict[str, Any] | None = None) -> list[dict[s
             continue
         rays = []
         for name, v in f.get("views", {}).items():
-            if not v.get("centre_px") or v.get("visible") in (False, None):
+            if not v.get("center_px") or v.get("visible") in (False, None):
                 continue
-            o, d = _rays_in_foot(st, name, v["centre_px"])
+            o, d = _rays_in_foot(st, name, v["center_px"])
             sig = float(v.get("uncertainty_mm") or 3.0)
             rays.append((o, d, 1.0 / sig**2))
         if len(rays) < 2:
@@ -114,7 +114,7 @@ def place(st: F.FitState, findings: dict[str, Any] | None = None) -> list[dict[s
             "label": f.get("label") or LABELS[bone],
             "confidence": f.get("confidence"),
             "part_of_bone": f.get("part_of_bone"),
-            "views_used": [n for n, v in f["views"].items() if v.get("centre_px") and v.get("visible") not in (False, None)],
+            "views_used": [n for n, v in f["views"].items() if v.get("center_px") and v.get("visible") not in (False, None)],
             "ray_miss_mm": np.round(dist, 1).tolist(),
             "uncertainty_mm": round(float(max(3.0, np.sqrt(np.mean(dist**2)) * 1.5)), 1),
             "point_mm": np.round(p, 2).tolist(),
@@ -133,13 +133,13 @@ def place(st: F.FitState, findings: dict[str, Any] | None = None) -> list[dict[s
                 rec["tuberosity_mark_beyond_model_end_mm"] = round(tip_t - float((tub - c) @ ax), 1)
             else:
                 dist = float(f.get("distance_from_tuberosity_tip_mm", {}).get("value", 7.6))
-            centre = c + (tip_t + dist) * ax
-            ring_pts = verts[np.abs((verts - centre) @ ax) < 0.8]
-            radial = ring_pts - centre - np.outer((ring_pts - centre) @ ax, ax)
+            center = c + (tip_t + dist) * ax
+            ring_pts = verts[np.abs((verts - center) @ ax) < 0.8]
+            radial = ring_pts - center - np.outer((ring_pts - center) @ ax, ax)
             radius = float(np.median(np.linalg.norm(radial, axis=1))) + 0.8
             rec.update(
                 kind="ring",
-                centre_gltf=to_gltf(centre),
+                center_gltf=to_gltf(center),
                 axis_gltf=((ax * mirror) @ (TO_GLTF / 0.001).T).tolist(),
                 radius_m=radius * 0.001,
                 distance_from_tuberosity_tip_mm=round(dist, 1),
@@ -156,7 +156,7 @@ def place(st: F.FitState, findings: dict[str, Any] | None = None) -> list[dict[s
             k = int(np.argmin(np.linalg.norm(verts - p, axis=1)))
             rec.update(
                 kind="spot",
-                centre_gltf=to_gltf(verts[k]),
+                center_gltf=to_gltf(verts[k]),
                 distance_to_bone_surface_mm=round(float(np.linalg.norm(verts[k] - p)), 1),
                 radius_m=float(rec["uncertainty_mm"]) * 0.001,
                 note="Cortical break in the neck; the sphere shows the uncertainty of the position.",
@@ -174,7 +174,7 @@ def load_fit(side: str) -> F.FitState:
     st = F.build_state(s, load_bones(Path("data/atlas")))
     report = json.loads((Path("data/fit") / f"{side}.json").read_text())
     saved = report["params"]
-    for b in st.bones.values():  # fits saved before shape modes were made size-neutral keep their old shapes
+    for b in st.bones.values():  # as the saved fit had it
         b.keep_volume = bool(report.get("shape_keeps_volume", False))
     with torch.no_grad():
         for k, v in saved.items():

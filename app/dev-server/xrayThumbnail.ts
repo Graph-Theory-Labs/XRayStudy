@@ -1,5 +1,5 @@
 /**
- * A small greyscale PNG of one X-ray, for the films in the Visual Verification tab's
+ * A small grayscale PNG of one X-ray, for the films in the Visual Verification tab's
  * "Where each X-ray was taken from" view (src/verify/CameraViews.tsx).
  *
  * Made from the canonical 12-bit pixels and pixel labels the app already serves: box-averaged
@@ -16,7 +16,7 @@ export async function xrayThumbnailPng(rawTiff: Buffer, labelsPng: Buffer, mirro
   const w = img.getWidth()
   const h = img.getHeight()
   const [band] = (await img.readRasters()) as unknown as ArrayLike<number>[]
-  const labels = decodeGreyPng(labelsPng)
+  const labels = decodeGrayPng(labelsPng)
   if (labels.width !== w || labels.height !== h) throw new Error('labels and image differ in size')
 
   // Window: 0.5-99.5% of the usable pixels.
@@ -58,12 +58,12 @@ export async function xrayThumbnailPng(rawTiff: Buffer, labelsPng: Buffer, mirro
       out[ty * tw + (mirrored ? tw - 1 - tx : tx)] = g
     }
   }
-  return encodeGreyPng(out, tw, th)
+  return encodeGrayPng(out, tw, th)
 }
 
-// ----- minimal PNG, 8-bit greyscale only --------------------------------------------------
+// ----- minimal PNG, 8-bit grayscale only --------------------------------------------------
 
-function decodeGreyPng(buf: Buffer): { width: number; height: number; data: Uint8Array } {
+function decodeGrayPng(buf: Buffer): { width: number; height: number; data: Uint8Array } {
   if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG')
   let pos = 8
   let width = 0
@@ -76,8 +76,8 @@ function decodeGreyPng(buf: Buffer): { width: number; height: number; data: Uint
     if (type === 'IHDR') {
       width = body.readUInt32BE(0)
       height = body.readUInt32BE(4)
-      const [depth, colour, , , interlace] = body.subarray(8, 13)
-      if (depth !== 8 || colour !== 0 || interlace !== 0) throw new Error('labels PNG is not 8-bit greyscale')
+      const [depth, color, , , interlace] = body.subarray(8, 13)
+      if (depth !== 8 || color !== 0 || interlace !== 0) throw new Error('labels PNG is not 8-bit grayscale')
     } else if (type === 'IDAT') idat.push(body)
     else if (type === 'IEND') break
     pos += 12 + len
@@ -109,8 +109,8 @@ function decodeGreyPng(buf: Buffer): { width: number; height: number; data: Uint
   return { width, height, data }
 }
 
-function encodeGreyPng(pixels: Uint8Array, width: number, height: number): Buffer {
-  // Filter "Sub" on every row: neighbouring X-ray pixels are close, so the differences compress well.
+function encodeGrayPng(pixels: Uint8Array, width: number, height: number): Buffer {
+  // Filter "Sub" on every row: neighboring X-ray pixels are close, so the differences compress well.
   const raw = Buffer.alloc((width + 1) * height)
   for (let y = 0; y < height; y++) {
     raw[y * (width + 1)] = 1
