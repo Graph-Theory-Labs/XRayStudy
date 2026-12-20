@@ -117,9 +117,9 @@ def read_header(path: Path) -> dict[str, Any]:
         "private_0025_1010": log_s_private,
     }
     if s_value and log_s_private is not None:
-        exposure["private_0025_1010_matches_log_s"] = abs(
-            (480.0 - 100.0 * math.log10(s_value)) - float(log_s_private)
-        ) < 1.0
+        exposure["private_0025_1010_matches_log_s"] = (
+            abs((480.0 - 100.0 * math.log10(s_value)) - float(log_s_private)) < 1.0
+        )
 
     rows, cols = int(ds.Rows), int(ds.Columns)
     out: dict[str, Any] = {

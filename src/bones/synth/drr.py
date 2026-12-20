@@ -66,7 +66,9 @@ def render(
     rows, cols = shape
     v, u = torch.meshgrid(torch.arange(rows, device=dev), torch.arange(cols, device=dev), indexing="ij")
     c = torch.as_tensor(np.asarray(principal_mm), dtype=torch.float32, device=dev)
-    dirs = torch.stack([(u * pixel_mm - c[0]) / sid, (v * pixel_mm - c[1]) / sid, torch.ones_like(u, dtype=torch.float32)], -1)
+    dirs = torch.stack(
+        [(u * pixel_mm - c[0]) / sid, (v * pixel_mm - c[1]) / sid, torch.ones_like(u, dtype=torch.float32)], -1
+    )
     dirs = dirs.reshape(-1, 3).float()
     M = torch.as_tensor(vox_from_cam, dtype=torch.float32, device=dev)
     origin = M[:3, 3]  # the source, in voxel index

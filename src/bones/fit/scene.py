@@ -22,14 +22,24 @@ from bones.stage3.model import Problem
 
 # Catalog landmark -> atlas bone it sits on (sesamoids aren't atlas bones).
 LANDMARK_BONE = {
-    "med_malleolus_tip": "tibia", "tibia_plafond_mid": "tibia", "tibia_plafond_front": "tibia",
-    "tibia_plafond_back": "tibia", "lat_malleolus_tip": "fibula",
-    "talus_dome_top": "talus", "talus_lateral_process": "talus", "talus_head_front": "talus",
+    "med_malleolus_tip": "tibia",
+    "tibia_plafond_mid": "tibia",
+    "tibia_plafond_front": "tibia",
+    "tibia_plafond_back": "tibia",
+    "lat_malleolus_tip": "fibula",
+    "talus_dome_top": "talus",
+    "talus_lateral_process": "talus",
+    "talus_head_front": "talus",
     "talus_posterior_process": "talus",
-    "calc_back": "calcaneus", "calc_bottom": "calcaneus", "calc_front_tip": "calcaneus", "sustentaculum_tip": "calcaneus",
-    "navicular_tuberosity": "navicular", "cuboid_outer": "cuboid",
+    "calc_back": "calcaneus",
+    "calc_bottom": "calcaneus",
+    "calc_front_tip": "calcaneus",
+    "sustentaculum_tip": "calcaneus",
+    "navicular_tuberosity": "navicular",
+    "cuboid_outer": "cuboid",
     **{f"mt{i}_{e}": f"mt{i}" for i in range(1, 6) for e in ("base", "head")},
-    "mt5_tuberosity": "mt5", "hallux_tip": "phalanx_1_2",
+    "mt5_tuberosity": "mt5",
+    "hallux_tip": "phalanx_1_2",
 }
 TOES = tuple(b for b in BONES if b.startswith("phalanx"))
 
@@ -63,7 +73,9 @@ class Side:
     template: dict[str, np.ndarray]
 
 
-def solve_geometry(side: str, stage1: Path, stage2_annotations: Path, catalog: dict, template: dict) -> tuple[Problem, np.ndarray]:
+def solve_geometry(
+    side: str, stage1: Path, stage2_annotations: Path, catalog: dict, template: dict
+) -> tuple[Problem, np.ndarray]:
     manifest = json.loads((stage1 / "manifest.json").read_text())
     ann = json.loads(stage2_annotations.read_text())
     lm, _ = ingest(catalog, manifest, ann)
@@ -106,9 +118,21 @@ def load_side(side: str, pixel_mm: float, root: Path = Path(".")) -> Side:
         vv = (np.arange(H) * k + (k - 1) / 2) * spacing
         views.append(
             View(
-                name=pv.name, key=pv.key, sid=pv.sid, principal=pv.c0 + p["C"][v], r_cam_leg=r_cam[v],
-                t_cam=p["T"][v].copy(), phi=p["PHI"][v].copy(), tau=p["TAU"][v].copy(),
-                image=img.astype(np.float32), anatomy=anat, skin_band=band, u=u, v=vv, pixel_mm=k * spacing, film_pixel_mm=spacing,
+                name=pv.name,
+                key=pv.key,
+                sid=pv.sid,
+                principal=pv.c0 + p["C"][v],
+                r_cam_leg=r_cam[v],
+                t_cam=p["T"][v].copy(),
+                phi=p["PHI"][v].copy(),
+                tau=p["TAU"][v].copy(),
+                image=img.astype(np.float32),
+                anatomy=anat,
+                skin_band=band,
+                u=u,
+                v=vv,
+                pixel_mm=k * spacing,
+                film_pixel_mm=spacing,
             )
         )
     lms = {pid: p["X"][i].copy() for i, pid in enumerate(prob.point_ids)}

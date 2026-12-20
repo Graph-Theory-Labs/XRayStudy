@@ -18,7 +18,10 @@ from bones.fit import fit
 
 FINDINGS = Path("data/findings/fractures.json")
 ANNOTATIONS = Path("data/stage2/annotations.json")
-LABELS = {"mt5": "Break at the base of the 5th metatarsal", "talus": "Break in the neck of the talus"}  # unless the findings give one
+LABELS = {
+    "mt5": "Break at the base of the 5th metatarsal",
+    "talus": "Break in the neck of the talus",
+}  # unless the findings give one
 
 Ray = tuple[np.ndarray, np.ndarray, float]  # origin, unit direction, weight
 
@@ -40,7 +43,9 @@ def bone_of(finding: dict[str, Any]) -> str:
 
 def marked_views(finding: dict[str, Any]) -> list[str]:
     """Views where the break is visible, surely or not, and its center is marked."""
-    return [n for n, v in finding.get("views", {}).items() if v.get("center_px") and v.get("visible") not in (False, None)]
+    return [
+        n for n, v in finding.get("views", {}).items() if v.get("center_px") and v.get("visible") not in (False, None)
+    ]
 
 
 def ray_in_foot(st: fit.FitState, view_name: str, px: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -78,7 +83,9 @@ def break_center(st: fit.FitState, finding: dict[str, Any]) -> tuple[np.ndarray,
     """The break's position in the foot frame, and how far each view's ray passes from it (mm)."""
     views = marked_views(finding)
     if len(views) < 2:
-        raise SystemExit(f"{FINDINGS}: {finding['id']} needs center_px on at least two views where the break is visible")
+        raise SystemExit(
+            f"{FINDINGS}: {finding['id']} needs center_px on at least two views where the break is visible"
+        )
     rays = []
     for n in views:
         sigma = float(finding["views"][n].get("uncertainty_mm") or 3.0)
@@ -92,7 +99,9 @@ def tuberosity(st: fit.FitState, views: list[str]) -> np.ndarray:
     marks = {n: images.get(n, {}).get("points", {}).get("mt5_tuberosity") for n in views}
     rays = [(*ray_in_foot(st, n, [m["x"], m["y"]]), 1.0) for n, m in marks.items() if m]
     if len(rays) < 2:
-        raise SystemExit(f"A 5th metatarsal break needs mt5_tuberosity marked in {ANNOTATIONS} on at least two of: {', '.join(views)}")
+        raise SystemExit(
+            f"A 5th metatarsal break needs mt5_tuberosity marked in {ANNOTATIONS} on at least two of: {', '.join(views)}"
+        )
     return triangulate(rays)[0]
 
 

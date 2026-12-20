@@ -100,16 +100,35 @@ def cmd_prep(args) -> None:
             tifffile.imwrite(s1 / "images" / f"{name}.attn.tif", attn.astype(np.float32), compression="zlib")
             Image.fromarray(labels).save(s1 / "masks" / f"{name}.labels.png")
             h, w = v.shape
-            recs.append({
-                "name": name, "id": f"U{n}", "source": str(f),
-                "exam": {"key": f"{side}-ankle", "side": side, "part": "ankle"},
-                "view": {"code": code, "label": fname},
-                "geometry": {"rows": h, "cols": w, "pixel_spacing_mm": [spacing, spacing], "imager_pixel_spacing_mm": [spacing, spacing],
-                             "source_to_detector_mm": ASSUMED_SID_MM, "note": "source distance assumed; not in the file"},
-                "central_ray": {"value_px": [(w - 1) / 2, (h - 1) / 2], "sigma_px": [15 / spacing, 15 / spacing], "method": "image center"},
-                "canonical": {"mirrored": side == "left", "matrix_canonical_from_original": [[-1.0, 0, w - 1.0], [0, 1.0, 0], [0, 0, 1.0]] if side == "left" else np.eye(3).tolist()},
-                "outputs": {"attenuation": f"images/{name}.attn.tif", "labels": f"masks/{name}.labels.png"},
-            })
+            recs.append(
+                {
+                    "name": name,
+                    "id": f"U{n}",
+                    "source": str(f),
+                    "exam": {"key": f"{side}-ankle", "side": side, "part": "ankle"},
+                    "view": {"code": code, "label": fname},
+                    "geometry": {
+                        "rows": h,
+                        "cols": w,
+                        "pixel_spacing_mm": [spacing, spacing],
+                        "imager_pixel_spacing_mm": [spacing, spacing],
+                        "source_to_detector_mm": ASSUMED_SID_MM,
+                        "note": "source distance assumed; not in the file",
+                    },
+                    "central_ray": {
+                        "value_px": [(w - 1) / 2, (h - 1) / 2],
+                        "sigma_px": [15 / spacing, 15 / spacing],
+                        "method": "image center",
+                    },
+                    "canonical": {
+                        "mirrored": side == "left",
+                        "matrix_canonical_from_original": [[-1.0, 0, w - 1.0], [0, 1.0, 0], [0, 0, 1.0]]
+                        if side == "left"
+                        else np.eye(3).tolist(),
+                    },
+                    "outputs": {"attenuation": f"images/{name}.attn.tif", "labels": f"masks/{name}.labels.png"},
+                }
+            )
         (s1 / "manifest.json").write_text(json.dumps({"stage": 1, "images": recs}, indent=1))
         print(f"subject {n} ({side}): {len(recs)} films, {recs[0]['geometry']['pixel_spacing_mm'][0]:.3f} mm per pixel")
 
@@ -135,7 +154,11 @@ def cmd_detect(args) -> None:
         marks = T.usable_marks(rows, real, catalog, APPROX_MM, GUESS_MM)
         for r in real:
             f, (ox, oy) = r["factor"], r["offset"]
-            pts = {m["landmark"]: {k: m[k] for k in ("x", "y", "confidence", "sigma_mm", "present")} for m in marks if m["image"] == r["name"]}
+            pts = {
+                m["landmark"]: {k: m[k] for k in ("x", "y", "confidence", "sigma_mm", "present")}
+                for m in marks
+                if m["image"] == r["name"]
+            }
             ann["images"][r["name"]] = {"points": pts, "lines": {}}
             im = Image.fromarray(display(r["attn"])).convert("RGB").resize((960, 960), Image.Resampling.LANCZOS)
             d = ImageDraw.Draw(im)
@@ -161,7 +184,7 @@ def surface_distance(model_v: np.ndarray, ct_pts: np.ndarray, scale: bool, start
     rng = np.random.default_rng(0)
     src = model_v[rng.choice(len(model_v), min(6000, len(model_v)), replace=False)]
     best = None
-    for R0, t0 in ([start] if start is not None else pca_starts(model_v, ct_pts)):
+    for R0, t0 in [start] if start is not None else pca_starts(model_v, ct_pts):
         s, R, t, _ = icp(src, ct_pts, tree, R0, t0, ICP_ITERS, scale)
         d, _ = tree.query(s * model_v @ R.T + t)
         if best is None or np.median(d) < best[0]:
@@ -170,7 +193,14 @@ def surface_distance(model_v: np.ndarray, ct_pts: np.ndarray, scale: bool, start
     if not one_way:
         back, _ = cKDTree(s * model_v @ R.T + t).query(ct_pts[:: max(1, len(ct_pts) // 20000)])
         d = np.r_[d, back]
-    return {"median_mm": float(np.median(d)), "mean_mm": float(d.mean()), "p95_mm": float(np.percentile(d, 95)), "scale": float(s), "R": R, "t": t}
+    return {
+        "median_mm": float(np.median(d)),
+        "mean_mm": float(d.mean()),
+        "p95_mm": float(np.percentile(d, 95)),
+        "scale": float(s),
+        "R": R,
+        "t": t,
+    }
 
 
 def ct_bones(n: str, side: str) -> dict[str, np.ndarray]:
@@ -197,7 +227,10 @@ def score_meshes(meshes: dict, ct: dict[str, np.ndarray]) -> dict:
         low = tv[tv[:, 2] <= tv[:, 2].min() + TIBIA_DISTAL_MM]
         # The CT tibia is much longer than the atlas stump: start from where the talus landed, compare one way.
         tib = surface_distance(low, ct["tibia"], scale, start=(tal["R"], tal["t"]), one_way=True)
-        res[key] = {b: {k: round(v, 3) for k, v in r.items() if k not in ("R", "t")} for b, r in (("tibia", tib), ("talus", tal), ("calcaneus", cal))}
+        res[key] = {
+            b: {k: round(v, 3) for k, v in r.items() if k not in ("R", "t")}
+            for b, r in (("tibia", tib), ("talus", tal), ("calcaneus", cal))
+        }
     return res
 
 
@@ -233,16 +266,29 @@ def cmd_fit(args) -> None:
         fitted = score_meshes(fit.bone_meshes(st, step=1), ct)
         ann = json.loads((root / "data/stage2/annotations.json").read_text())
         rec = {
-            "subject": n, "side": side, "mode": args.mode, "views": names, "detector_epoch": ann.get("detector_epoch"),
+            "subject": n,
+            "side": side,
+            "mode": args.mode,
+            "views": names,
+            "detector_epoch": ann.get("detector_epoch"),
             "landmarks_used": {k: len(v["points"]) for k, v in ann["images"].items()},
-            "scale_stage3": round(stage3_scale, 4), "scale_fitted": round(float(torch.exp(st.params["log_scale"])), 4),
-            "correlation_before": [round(x, 3) for x in before], "correlation_after": [round(x, 3) for x in after],
-            "atlas_mean": mean, "landmarks_only": landmark, "fitted": fitted, "seconds": round(time.time() - t0),
+            "scale_stage3": round(stage3_scale, 4),
+            "scale_fitted": round(float(torch.exp(st.params["log_scale"])), 4),
+            "correlation_before": [round(x, 3) for x in before],
+            "correlation_after": [round(x, 3) for x in after],
+            "atlas_mean": mean,
+            "landmarks_only": landmark,
+            "fitted": fitted,
+            "seconds": round(time.time() - t0),
         }
         out.write_text(json.dumps(rec, indent=1))
         f, m = fitted["true_size"], mean["true_size"]
-        print(f"subject {n} ({side}): scale {stage3_scale:.3f} -> {rec['scale_fitted']:.3f}; correlation {np.mean(before):.3f} -> {np.mean(after):.3f}; "
-              + "; ".join(f"{b} {f[b]['median_mm']:.2f} mm (mean atlas {m[b]['median_mm']:.2f})" for b in BONES3) + f"  [{rec['seconds']} s]", flush=True)
+        print(
+            f"subject {n} ({side}): scale {stage3_scale:.3f} -> {rec['scale_fitted']:.3f}; correlation {np.mean(before):.3f} -> {np.mean(after):.3f}; "
+            + "; ".join(f"{b} {f[b]['median_mm']:.2f} mm (mean atlas {m[b]['median_mm']:.2f})" for b in BONES3)
+            + f"  [{rec['seconds']} s]",
+            flush=True,
+        )
 
 
 def cmd_report(args) -> None:
@@ -251,7 +297,9 @@ def cmd_report(args) -> None:
         raise SystemExit("no results yet")
     print(f"{len(recs)} ankles, mode {args.mode}, detector epoch {sorted({r['detector_epoch'] for r in recs})}")
     for metric in ("true_size", "shape_only"):
-        print(f"\nMedian surface distance to the CT bone, mm ({metric.replace('_', ' ')}); mean over ankles [min to max]")
+        print(
+            f"\nMedian surface distance to the CT bone, mm ({metric.replace('_', ' ')}); mean over ankles [min to max]"
+        )
         for stage in ("atlas_mean", "landmarks_only", "fitted"):
             cells = []
             for b in BONES3:
@@ -261,11 +309,22 @@ def cmd_report(args) -> None:
     print("\nPer ankle (fitted, true size): median mm, and whether it beat the atlas mean")
     for r in recs:
         f, m = r["fitted"]["true_size"], r["atlas_mean"]["true_size"]
-        print(f"  {r['subject']} {r['side']:5s} scale {r['scale_fitted']:.3f}  " + "  ".join(
-            f"{b} {f[b]['median_mm']:.2f} ({'better' if f[b]['median_mm'] < m[b]['median_mm'] else 'worse'} than {m[b]['median_mm']:.2f})" for b in BONES3)
-            + f"  corr {np.mean(r['correlation_before']):.2f}->{np.mean(r['correlation_after']):.2f}")
-    wins = sum(r["fitted"]["true_size"][b]["median_mm"] < r["atlas_mean"]["true_size"][b]["median_mm"] for r in recs for b in BONES3)
-    print(f"\nFitted bone closer to the CT than the atlas mean in {wins} of {len(recs) * 3} bone comparisons (true size)")
+        print(
+            f"  {r['subject']} {r['side']:5s} scale {r['scale_fitted']:.3f}  "
+            + "  ".join(
+                f"{b} {f[b]['median_mm']:.2f} ({'better' if f[b]['median_mm'] < m[b]['median_mm'] else 'worse'} than {m[b]['median_mm']:.2f})"
+                for b in BONES3
+            )
+            + f"  corr {np.mean(r['correlation_before']):.2f}->{np.mean(r['correlation_after']):.2f}"
+        )
+    wins = sum(
+        r["fitted"]["true_size"][b]["median_mm"] < r["atlas_mean"]["true_size"][b]["median_mm"]
+        for r in recs
+        for b in BONES3
+    )
+    print(
+        f"\nFitted bone closer to the CT than the atlas mean in {wins} of {len(recs) * 3} bone comparisons (true size)"
+    )
     (WORK / f"summary_{args.mode}.json").write_text(json.dumps(recs, indent=1))
 
 

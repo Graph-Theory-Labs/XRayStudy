@@ -155,14 +155,18 @@ def test_continued_leg_stretches_only_what_lies_outside_the_bone_ellipse():
     shape, lean = torch.tensor([40.0, 40.0, 40.0]), torch.tensor([0.0, 1.0, 0.0])
     metric = np.diag([1 / 5.0**2, 0.0, 1 / 5.0**2])  # a circle of radius 5 in the face
     widen = Widening(center=np.array([20.0, 39.0, 20.0]), metric=metric, growth=0.01, settle=50.0)
-    pts = torch.tensor([[23.0, 59.0, 20.0], [32.0, 59.0, 20.0], [32.0, 30.0, 20.0]])  # inside, outside, not past the face
+    pts = torch.tensor(
+        [[23.0, 59.0, 20.0], [32.0, 59.0, 20.0], [32.0, 30.0, 20.0]]
+    )  # inside, outside, not past the face
     out = slide_back(pts, shape, 1, lean, widen)
     s = float(stretch(torch.tensor(20.0), widen))
     assert 1.15 < s < 1.2  # 20 voxels at 1% each, already leveling off
     assert torch.allclose(out[0], torch.tensor([23.0, 39.0, 20.0]))
     assert torch.allclose(out[1], torch.tensor([20.0 + 5.0 + 7.0 / s, 39.0, 20.0]), atol=1e-4)
     assert torch.equal(out[2], pts[2])
-    assert torch.allclose(slide_back(pts, shape, 1, lean), torch.tensor([[23.0, 39.0, 20.0], [32.0, 39.0, 20.0], [32.0, 30.0, 20.0]]))
+    assert torch.allclose(
+        slide_back(pts, shape, 1, lean), torch.tensor([[23.0, 39.0, 20.0], [32.0, 39.0, 20.0], [32.0, 30.0, 20.0]])
+    )
 
 
 def test_widened_leg_casts_a_wider_shadow_with_the_same_bone():
@@ -178,14 +182,29 @@ def test_widened_leg_casts_a_wider_shadow_with_the_same_bone():
 
     def shoot(w, bone_gain=1.0):
         vol = drr.Volume(torch.as_tensor(dens), 1, np.array([0.0, 1.0, 0.0]), w)
-        return drr.render(vol, vox_from_cam, SID_MM, view.principal_mm, view.shape, view.pixel_mm, mu_water=0.02, bone_gain=bone_gain, extend_mm=40.0, n_samples=768).numpy()
+        return drr.render(
+            vol,
+            vox_from_cam,
+            SID_MM,
+            view.principal_mm,
+            view.shape,
+            view.pixel_mm,
+            mu_water=0.02,
+            bone_gain=bone_gain,
+            extend_mm=40.0,
+            n_samples=768,
+        ).numpy()
 
     plain, wide = shoot(None), shoot(widen)
     inside = int(round(project(view, np.array([[29.5, 20.0, 29.5]]))[0][1]))
     beyond = int(round(project(view, np.array([[29.5, 39.0 + 30.0, 29.5]]))[0][1]))
     width = lambda img, row, level: int((img[row] > level).sum())
-    assert np.allclose(plain[inside], wide[inside], atol=0.02)  # the scan itself is untouched (the rays' sample points shift a little)
-    assert width(wide, beyond, 0.02) > width(plain, beyond, 0.02) + 6  # 12 voxels of tissue each side, stretched by about a third
+    assert np.allclose(
+        plain[inside], wide[inside], atol=0.02
+    )  # the scan itself is untouched (the rays' sample points shift a little)
+    assert (
+        width(wide, beyond, 0.02) > width(plain, beyond, 0.02) + 6
+    )  # 12 voxels of tissue each side, stretched by about a third
     # Raising the bone gain adds the bone's shadow alone, and that is the same either way.
     bone_plain, bone_wide = shoot(None, 2.0) - plain, shoot(widen, 2.0) - wide
     assert bone_plain[beyond].max() > 0.1 and np.allclose(bone_plain[beyond], bone_wide[beyond], atol=0.01)
@@ -206,7 +225,9 @@ def test_widening_is_measured_from_the_top_of_the_scan():
     # One slice on, the skin (27.8 voxels out) should be 0.2 voxels farther out.
     r_bone = 1 / np.sqrt(w.metric[0, 0])
     assert abs((27.8 - r_bone) * w.growth - 0.2) < 0.04
-    assert measure_widening(dens[:, :, ::-1].copy(), bone, 2, up, mm_per_slice=1.0) is None  # a leg narrowing upward is left alone
+    assert (
+        measure_widening(dens[:, :, ::-1].copy(), bone, 2, up, mm_per_slice=1.0) is None
+    )  # a leg narrowing upward is left alone
 
 
 def test_top_of_the_scan_fades_into_its_average_along_the_leg():

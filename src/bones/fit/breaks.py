@@ -167,7 +167,11 @@ def mt5_break(st: fit.FitState, f: dict[str, Any]) -> Break:
 
     above = np.array([0.35, 0.0, 1.0])  # a little to the outside, where both breaks show
     return Break(
-        "mt5", both, center, np.round(normal, 4), warp,
+        "mt5",
+        both,
+        center,
+        np.round(normal, 4),
+        warp,
         look_from=above / np.linalg.norm(above),
         wedge_width_mm=round(float((inner_end2 - inner_end) @ ax), 1),
     )
@@ -188,9 +192,17 @@ def talus_break(st: fit.FitState, f: dict[str, Any]) -> Break:
     with torch.no_grad():
         pt = _tensor(surf)
         offs = torch.eye(3, device=fit.DEVICE) * 0.3
-        grad = torch.stack([
-            _sample_sdf(st, "talus", (pt + offs[i])[None]) - _sample_sdf(st, "talus", (pt - offs[i])[None]) for i in range(3)
-        ]).reshape(3).cpu().numpy()
+        grad = (
+            torch.stack(
+                [
+                    _sample_sdf(st, "talus", (pt + offs[i])[None]) - _sample_sdf(st, "talus", (pt - offs[i])[None])
+                    for i in range(3)
+                ]
+            )
+            .reshape(3)
+            .cpu()
+            .numpy()
+        )
     n_t, s_t = _tensor(neck), _tensor(surf)
 
     def carve(x: torch.Tensor, sdf: torch.Tensor) -> torch.Tensor:
@@ -198,7 +210,9 @@ def talus_break(st: fit.FitState, f: dict[str, Any]) -> Break:
         dn = rel @ n_t
         in_plane = rel - dn[:, None] * n_t
         rho = torch.linalg.norm(in_plane, dim=1)
-        return torch.minimum(torch.minimum(TALUS_GAP_MM / 2 - dn.abs(), TALUS_LENGTH_MM / 2 + 1.0 - rho), TALUS_DEPTH_MM + sdf)
+        return torch.minimum(
+            torch.minimum(TALUS_GAP_MM / 2 - dn.abs(), TALUS_LENGTH_MM / 2 + 1.0 - rho), TALUS_DEPTH_MM + sdf
+        )
 
     outward = grad / (np.linalg.norm(grad) + 1e-9)
     return Break("talus", carve, surf, np.round(neck, 4), look_from=np.round(outward, 4))

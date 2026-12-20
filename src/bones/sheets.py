@@ -9,7 +9,12 @@ STRIP_BACKGROUND = (25, 25, 25)
 
 
 def grid(
-    images: list[Image.Image], labels: list[str], cols: int, cell: tuple[int, int], header: int, background: tuple[int, int, int]
+    images: list[Image.Image],
+    labels: list[str],
+    cols: int,
+    cell: tuple[int, int],
+    header: int,
+    background: tuple[int, int, int],
 ) -> Image.Image:
     """Each picture centered in a ``cell`` (width, height) under its label; none may be larger than the cell."""
     w, h = cell

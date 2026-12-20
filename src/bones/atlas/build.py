@@ -39,7 +39,8 @@ ICP_ITERS = 40
 # Toe bones are placed relative to the bone behind them, so the joints stay together even though
 # toe curl varies a lot between the cadavers.
 PARENT = {
-    "phalanx_1_1": "mt1", "phalanx_1_2": "phalanx_1_1",
+    "phalanx_1_1": "mt1",
+    "phalanx_1_2": "phalanx_1_1",
     **{f"phalanx_{t}_1": f"mt{t}" for t in range(2, 6)},
     **{f"phalanx_{t}_{s}": f"phalanx_{t}_{s - 1}" for t in range(2, 6) for s in (2, 3)},
 }
@@ -85,9 +86,19 @@ def build(out: Path, log=print) -> dict[str, Any]:
             lm = landmarks(foot)
             feet_lm[foot.key] = lm
             (out / "feet" / f"{foot.key}.json").write_text(
-                json.dumps({"key": foot.key, "case": foot.case, "side": foot.side, "mirrored": foot.side == "left",
-                            "bones": sorted(foot.bones), "volumes_ml": {k: round(b.volume_ml, 2) for k, b in foot.bones.items()},
-                            **lm}, indent=1))
+                json.dumps(
+                    {
+                        "key": foot.key,
+                        "case": foot.case,
+                        "side": foot.side,
+                        "mirrored": foot.side == "left",
+                        "bones": sorted(foot.bones),
+                        "volumes_ml": {k: round(b.volume_ml, 2) for k, b in foot.bones.items()},
+                        **lm,
+                    },
+                    indent=1,
+                )
+            )
             for bone in foot.bones:
                 surf[bone][foot.key] = _subsample(body_points(foot, bone), ICP_POINTS, rng)
                 volumes[bone][foot.key] = foot.bones[bone].volume_ml
@@ -144,6 +155,7 @@ def build(out: Path, log=print) -> dict[str, Any]:
         log(f"  pass 2: case {case} done ({time.time() - t0:.0f}s)")
 
     summary: dict[str, Any] = {"bones": {}}
+
     # Instance poses: reference-grid coordinates q -> that foot's body frame, x = A q + b.
     def pose(bone: str, k: str) -> tuple[np.ndarray, np.ndarray]:
         r, t, _ = align[bone][k]
@@ -168,12 +180,19 @@ def build(out: Path, log=print) -> dict[str, Any]:
         hu = np.where(hu_cnt[bone] > 0, hu_sum[bone] / np.maximum(hu_cnt[bone], 1), np.nan).astype(np.float32)
         np.savez_compressed(
             out / "bones" / f"{bone}.npz",
-            grid_origin=lo, grid_spacing=GRID_MM, grid_shape=shape,
+            grid_origin=lo,
+            grid_spacing=GRID_MM,
+            grid_shape=shape,
             mean_sdf=mean.reshape(shape).astype(np.float32),
             modes=modes.reshape(-1, *shape).astype(np.float16),
-            mode_std=std.astype(np.float32), coeffs=coeffs.astype(np.float32),
-            mean_hu=hu.reshape(shape), pose_rotation=r_mean, pose_translation=t_mean,
-            instances=np.array(keys), reference=refs[bone], parent=parent or "",
+            mode_std=std.astype(np.float32),
+            coeffs=coeffs.astype(np.float32),
+            mean_hu=hu.reshape(shape),
+            pose_rotation=r_mean,
+            pose_translation=t_mean,
+            instances=np.array(keys),
+            reference=refs[bone],
+            parent=parent or "",
             instance_rotations=np.stack([pose(bone, k)[0] for k in keys]),
             instance_translations=np.stack([pose(bone, k)[1] for k in keys]),
         )
@@ -201,7 +220,9 @@ def mean_mesh(npz_path: Path, coeffs: np.ndarray | None = None, step: int = 1) -
     sdf = z["mean_sdf"].astype(np.float32)
     if coeffs is not None:
         modes = z["modes"].astype(np.float32)
-        sdf = sdf + np.tensordot(np.asarray(coeffs, np.float32) * z["mode_std"][: len(coeffs)], modes[: len(coeffs)], axes=1)
+        sdf = sdf + np.tensordot(
+            np.asarray(coeffs, np.float32) * z["mode_std"][: len(coeffs)], modes[: len(coeffs)], axes=1
+        )
     verts, faces, _, _ = marching_cubes(sdf, 0.0, spacing=(float(z["grid_spacing"]),) * 3, step_size=step)
     q = verts + z["grid_origin"]
     return q @ z["pose_rotation"].T + z["pose_translation"], faces
@@ -223,7 +244,10 @@ def repose(bones_dir: Path) -> None:
         parent = PARENT.get(bone)
         if parent in final:
             zp = data[parent]
-            P = {k: (r, t) for k, r, t in zip(zp["instances"].tolist(), zp["instance_rotations"], zp["instance_translations"])}
+            P = {
+                k: (r, t)
+                for k, r, t in zip(zp["instances"].tolist(), zp["instance_rotations"], zp["instance_translations"])
+            }
             both = [k for k in A if k in P]
             rr = Rotation.from_matrix(np.stack([P[k][0].T @ A[k][0] for k in both])).mean().as_matrix()
             pp = np.mean([P[k][0].T @ (A[k][0] @ c + A[k][1] - P[k][1]) for k in both], axis=0)

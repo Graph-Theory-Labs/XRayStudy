@@ -19,12 +19,26 @@ from bones.stage3.model import Problem
 from bones.stage3.simulate import simulate, true_point_in_view
 
 
-def compare(prob: Problem, theta: np.ndarray, names: list[str], sigma: np.ndarray, side_truth: dict[str, Any]) -> dict[str, list]:
+def compare(
+    prob: Problem, theta: np.ndarray, names: list[str], sigma: np.ndarray, side_truth: dict[str, Any]
+) -> dict[str, list]:
     """Per-quantity (error, sigma) pairs for one solved side."""
     p = prob.unpack(theta)
     d = prob.derived(theta)
     s = dict(zip(names, sigma))
-    out: dict[str, list] = {k: [] for k in ("view_angle", "beam_direction", "magnification_pct", "height_mm", "pair_angle", "motion", "point_mm", "point_axis")}
+    out: dict[str, list] = {
+        k: []
+        for k in (
+            "view_angle",
+            "beam_direction",
+            "magnification_pct",
+            "height_mm",
+            "pair_angle",
+            "motion",
+            "point_mm",
+            "point_axis",
+        )
+    }
 
     align = {}
     for body in ("leg", "foot"):
@@ -61,8 +75,12 @@ def compare(prob: Problem, theta: np.ndarray, names: list[str], sigma: np.ndarra
         xc_true = true_point_in_view(side_truth, view.name, ref_true, view.body)
         m_true = tv["sid_mm"] / xc_true[2]
         m_est = d[f"{view.name}|magnification"]
-        out["magnification_pct"].append(((m_est - m_true) / m_true * 100, s[f"{view.name}|magnification"] / m_true * 100))
-        out["height_mm"].append((d[f"{view.name}|height_mm"] - (tv["sid_mm"] - xc_true[2]), s[f"{view.name}|height_mm"]))
+        out["magnification_pct"].append(
+            ((m_est - m_true) / m_true * 100, s[f"{view.name}|magnification"] / m_true * 100)
+        )
+        out["height_mm"].append(
+            (d[f"{view.name}|height_mm"] - (tv["sid_mm"] - xc_true[2]), s[f"{view.name}|height_mm"])
+        )
 
     for key, val in d.items():
         parts = key.split("|")
@@ -94,7 +112,11 @@ def run_trials(manifest, catalog, template, trials: int, seed: int, mc: int = 0,
             for key, vals in res.items():
                 pooled.setdefault(key, []).extend(vals)
             per_trial.append({"seed": seed + k, "side": side, "cost": float(best["res"].cost)})
-    return {"summary": summarize(pooled), "trials": per_trial, "uncertainty": f"monte carlo ({mc})" if mc else "laplace"}
+    return {
+        "summary": summarize(pooled),
+        "trials": per_trial,
+        "uncertainty": f"monte carlo ({mc})" if mc else "laplace",
+    }
 
 
 def summarize(pooled: dict[str, list]) -> dict[str, Any]:

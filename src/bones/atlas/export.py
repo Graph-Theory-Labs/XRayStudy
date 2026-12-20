@@ -43,7 +43,10 @@ def export_glb(
             m = trimesh.Trimesh(vertices=v @ TO_GLTF.T, faces=f[:, ::-1], process=True)
             m.visual = trimesh.visual.TextureVisuals(
                 material=trimesh.visual.material.PBRMaterial(
-                    name=f"{bone}_material", baseColorFactor=[c / 255 for c in color] + [1.0], metallicFactor=0.0, roughnessFactor=0.7
+                    name=f"{bone}_material",
+                    baseColorFactor=[c / 255 for c in color] + [1.0],
+                    metallicFactor=0.0,
+                    roughnessFactor=0.7,
                 )
             )
         scene.add_geometry(m, node_name=bone, geom_name=bone)
@@ -58,7 +61,9 @@ def preview(meshes: dict[str, tuple[np.ndarray, np.ndarray]], template: dict | N
     if template:
         pts = [(np.array(p), (255, 90, 80)) for p in template["points"].values()]
     ims = [render(items, VIEWS[v], 760, pts) for v in ("from_inside", "from_above", "from_outside", "from_front")]
-    grid(ims, ["from the inner side", "from above", "from the outer side", "from the front"], cell=ims[0].size, **SHEET).save(path)
+    grid(
+        ims, ["from the inner side", "from above", "from the outer side", "from the front"], cell=ims[0].size, **SHEET
+    ).save(path)
 
 
 def modes_preview(bones_dir: Path, bone: str, path: Path, n_modes: int = 3) -> None:
@@ -83,8 +88,10 @@ def write_all(atlas: Path, template_path: Path | None = None) -> dict:
     export_glb(
         meshes,
         atlas / "mean_foot.glb",
-        {"bones_frame": "glTF: x lateral, y up, -z toward the toes, meters; right foot, ankle at 90 degrees",
-         "source": "mean of 60 feet from BoneHub/vsd-feet-seg (CC BY-NC-SA 4.0)"},
+        {
+            "bones_frame": "glTF: x lateral, y up, -z toward the toes, meters; right foot, ankle at 90 degrees",
+            "source": "mean of 60 feet from BoneHub/vsd-feet-seg (CC BY-NC-SA 4.0)",
+        },
     )
     preview(meshes, template, atlas / "previews" / "mean_foot.png")
     for bone in ("calcaneus", "talus", "mt5"):

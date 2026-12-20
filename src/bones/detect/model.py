@@ -37,7 +37,9 @@ def prepare(attn: torch.Tensor) -> torch.Tensor:
     """
     a = attn.clamp(min=0)
     flat = a.flatten(1)
-    q = torch.stack([row[row > 0.05].quantile(0.99) if (row > 0.05).sum() > 50 else row.new_tensor(1.0) for row in flat])
+    q = torch.stack(
+        [row[row > 0.05].quantile(0.99) if (row > 0.05).sum() > 50 else row.new_tensor(1.0) for row in flat]
+    )
     bright = (a / q[:, None, None, None].clamp(min=1e-3)).clamp(max=1.3)
     low = _blur(a, 8.0)
     high = a - low
@@ -47,8 +49,12 @@ def prepare(attn: torch.Tensor) -> torch.Tensor:
 
 def _block(cin: int, cout: int) -> nn.Sequential:
     return nn.Sequential(
-        nn.Conv2d(cin, cout, 3, padding=1, bias=False), nn.GroupNorm(8, cout), nn.SiLU(inplace=True),
-        nn.Conv2d(cout, cout, 3, padding=1, bias=False), nn.GroupNorm(8, cout), nn.SiLU(inplace=True),
+        nn.Conv2d(cin, cout, 3, padding=1, bias=False),
+        nn.GroupNorm(8, cout),
+        nn.SiLU(inplace=True),
+        nn.Conv2d(cout, cout, 3, padding=1, bias=False),
+        nn.GroupNorm(8, cout),
+        nn.SiLU(inplace=True),
     )
 
 

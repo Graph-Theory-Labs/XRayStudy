@@ -85,12 +85,20 @@ def detect_field(a: np.ndarray, margin_px: int = 12, wedge_threshold: int = 2000
         mu = xs_s * c + ys_s * s
         mv = -xs_s * s + ys_s * c
         v_mid, u_mid = float(np.median(mv)), float(np.median(mu))
-        return c, s, u, v, mu, mv, {
-            "top": (horizontal & (v < v_mid), v, float(mv.min())),
-            "bottom": (horizontal & (v >= v_mid), v, float(mv.max())),
-            "left": (vertical & (u < u_mid), u, float(mu.min())),
-            "right": (vertical & (u >= u_mid), u, float(mu.max())),
-        }
+        return (
+            c,
+            s,
+            u,
+            v,
+            mu,
+            mv,
+            {
+                "top": (horizontal & (v < v_mid), v, float(mv.min())),
+                "bottom": (horizontal & (v >= v_mid), v, float(mv.max())),
+                "left": (vertical & (u < u_mid), u, float(mu.min())),
+                "right": (vertical & (u >= u_mid), u, float(mu.max())),
+            },
+        )
 
     # Refine the angle with a straight-line fit to each visible side, weighted by its length.
     *_, groups = split_sides(theta)

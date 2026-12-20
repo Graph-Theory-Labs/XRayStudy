@@ -34,7 +34,11 @@ def errors(model, data: dict, device: str) -> np.ndarray:
 
 def summary(e: np.ndarray) -> dict:
     e = e[np.isfinite(e)]
-    return {"n": int(e.size), "median_mm": round(float(np.median(e)), 2), "within_5mm": round(float((e <= 5).mean()), 3)}
+    return {
+        "n": int(e.size),
+        "median_mm": round(float(np.median(e)), 2),
+        "within_5mm": round(float((e <= 5).mean()), 3),
+    }
 
 
 def main() -> None:
@@ -53,12 +57,20 @@ def main() -> None:
             e = errors(model, data, device)
             dome = ids.index("talus_dome_top")
             rest = np.delete(e, dome, axis=1)
-            row = {"model": str(m), "films": str(s), "all": summary(e), "without_talus_dome_top": summary(rest),
-                   "talus_dome_top": summary(e[:, dome])}
+            row = {
+                "model": str(m),
+                "films": str(s),
+                "all": summary(e),
+                "without_talus_dome_top": summary(rest),
+                "talus_dome_top": summary(e[:, dome]),
+            }
             report.append(row)
-            print(f"{str(m):28s} on {str(s):16s} all {row['all']['median_mm']:.2f} mm ({row['all']['within_5mm']:.0%} within 5)   "
-                  f"without dome {row['without_talus_dome_top']['median_mm']:.2f} mm ({row['without_talus_dome_top']['within_5mm']:.0%})   "
-                  f"talus_dome_top {row['talus_dome_top']['median_mm']:.2f} mm ({row['talus_dome_top']['within_5mm']:.0%})", flush=True)
+            print(
+                f"{str(m):28s} on {str(s):16s} all {row['all']['median_mm']:.2f} mm ({row['all']['within_5mm']:.0%} within 5)   "
+                f"without dome {row['without_talus_dome_top']['median_mm']:.2f} mm ({row['without_talus_dome_top']['within_5mm']:.0%})   "
+                f"talus_dome_top {row['talus_dome_top']['median_mm']:.2f} mm ({row['talus_dome_top']['within_5mm']:.0%})",
+                flush=True,
+            )
     if args.out:
         args.out.write_text(json.dumps(report, indent=1))
 

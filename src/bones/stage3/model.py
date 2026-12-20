@@ -119,9 +119,7 @@ class Problem:
         self.op_uv = np.array([o["xy_mm"] for o in pts], float).reshape(-1, 2)
         self.op_sigma = np.array([o["sigma_mm"] for o in pts], float)
         self.op_foot = self.point_is_foot[self.op_p] if len(pts) else np.zeros(0, bool)
-        self.op_vg = np.array(
-            [vg_index.get((vindex[o["image"]], groups[o["landmark"]]), -1) for o in pts], int
-        )
+        self.op_vg = np.array([vg_index.get((vindex[o["image"]], groups[o["landmark"]]), -1) for o in pts], int)
         self.op_ref = [(o["image"], o["landmark"]) for o in pts]
 
         self.ol_v = np.array([vindex[o["image"]] for o in lns], int)
@@ -141,12 +139,24 @@ class Problem:
         self.view_is_foot = np.array([v.body == "foot" for v in self.views])
         all_pts = template["points"]
         self.ref_body = {
-            body: np.mean([np.array(p, float) for k, p in all_pts.items() if (groups[k] == "leg") == (body == "leg")], axis=0)
+            body: np.mean(
+                [np.array(p, float) for k, p in all_pts.items() if (groups[k] == "leg") == (body == "leg")], axis=0
+            )
             for body in ("leg", "foot")
         }
 
         nP, nL, nV, nVG = len(self.point_ids), len(self.line_ids), len(self.views), len(vg_keys)
-        sizes = [("S", 1), ("X", nP * 3), ("L", nL * 5), ("W", nV * 3), ("T", nV * 3), ("C", nV * 2), ("PHI", nV * 3), ("TAU", nV * 3), ("D", nVG * 3)]
+        sizes = [
+            ("S", 1),
+            ("X", nP * 3),
+            ("L", nL * 5),
+            ("W", nV * 3),
+            ("T", nV * 3),
+            ("C", nV * 2),
+            ("PHI", nV * 3),
+            ("TAU", nV * 3),
+            ("D", nVG * 3),
+        ]
         self.offsets: dict[str, tuple[int, int]] = {}
         o = 0
         for name, n in sizes:
@@ -154,7 +164,9 @@ class Problem:
             o += n
         self.n_params = o
         self.r_nom_all = np.array([v.r_nom for v in self.views]).reshape(-1, 3, 3)
-        self.sig_dir = np.array([[v.sigma_dir, v.sigma_dir, g.SIGMA_ROLL_DEG * g.DEG] for v in self.views]).reshape(-1, 3)
+        self.sig_dir = np.array([[v.sigma_dir, v.sigma_dir, g.SIGMA_ROLL_DEG * g.DEG] for v in self.views]).reshape(
+            -1, 3
+        )
         self.r_init = self.r_nom_all.copy()
         self._sparsity = None
 
@@ -364,8 +376,16 @@ class Problem:
             x0 = self.initial(None if s == 0 else rng)
             r_init = self.r_init.copy()
             res = least_squares(
-                self.residuals, x0, args=(tg,), jac_sparsity=self.sparsity(), method="trf",
-                x_scale="jac", ftol=1e-8, xtol=1e-8, gtol=1e-8, max_nfev=300,
+                self.residuals,
+                x0,
+                args=(tg,),
+                jac_sparsity=self.sparsity(),
+                method="trf",
+                x_scale="jac",
+                ftol=1e-8,
+                xtol=1e-8,
+                gtol=1e-8,
+                max_nfev=300,
             )
             if best is None or res.cost < best["res"].cost:
                 best = {"res": res, "r_init": r_init, "start": s}
@@ -374,8 +394,16 @@ class Problem:
 
     def refit(self, theta0: np.ndarray, tg: dict[str, np.ndarray]) -> np.ndarray:
         res = least_squares(
-            self.residuals, theta0, args=(tg,), jac_sparsity=self.sparsity(), method="trf",
-            x_scale="jac", ftol=1e-7, xtol=1e-7, gtol=1e-7, max_nfev=150,
+            self.residuals,
+            theta0,
+            args=(tg,),
+            jac_sparsity=self.sparsity(),
+            method="trf",
+            x_scale="jac",
+            ftol=1e-7,
+            xtol=1e-7,
+            gtol=1e-7,
+            max_nfev=150,
         )
         return res.x
 
@@ -391,7 +419,9 @@ class Problem:
             dirs[view.name] = d
             angle, tilt = g.view_angles(view.key, d)
             roll = g.rotvec(r_rel @ view.r_nom.T)[2] / g.DEG
-            xc = self.to_camera(p, r_cam, r_phi, np.array([v]), self.ref_body[view.body][None], np.array([view.body == "foot"]))[0]
+            xc = self.to_camera(
+                p, r_cam, r_phi, np.array([v]), self.ref_body[view.body][None], np.array([view.body == "foot"])
+            )[0]
             n = view.name
             out[f"{n}|angle_deg"] = angle
             out[f"{n}|tilt_deg"] = tilt
@@ -482,7 +512,11 @@ class Problem:
                 "reprojection_rms_mm": float(np.sqrt(np.mean(np.sum(mm**2, axis=1)))) if sel.any() else None,
             }
         outliers = [
-            {"image": self.op_ref[k][0], "landmark": self.op_ref[k][1], "normalized_error": float(np.linalg.norm(rp[k]))}
+            {
+                "image": self.op_ref[k][0],
+                "landmark": self.op_ref[k][1],
+                "normalized_error": float(np.linalg.norm(rp[k])),
+            }
             for k in range(len(rp))
             if np.linalg.norm(rp[k]) > 3.0
         ] + [

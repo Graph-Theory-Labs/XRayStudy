@@ -28,11 +28,12 @@ uv run pytest
 cd app && npm ci && npm run build
 ```
 
-Tests that need the CT scans, the atlas or a GPU are skipped if those aren't available. CI skips them too, so run the full
-suite on a machine that has them if you change the atlas, the simulator or the fit.
+CI has no CT scans, atlas or GPU and skips the tests that need them. If you change the atlas, the simulator or the fit, run the
+full suite on a machine that has all three.
 
 ## Pull requests
 
+- **Python code** is formatted with `uvx ruff format`.
 - **Accuracy changes** must include before and after scores from the same films, with the command that made them.
   `scripts/utah_eval.py` scores the fit against CT on public data.
 - **Landmark rules** are in `src/bones/atlas/feet.py`. Changing one means rebuilding the atlas, regenerating the films and

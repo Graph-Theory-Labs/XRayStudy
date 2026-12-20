@@ -65,9 +65,11 @@ def main() -> None:
     out = args.dir.parent / f"{args.dir.name}.json"
     out.write_text(json.dumps(report, indent=1))
     a = after
-    print(f"{args.dir}: talus {100 * (a['scale_fitted_over_ct'] - 1):+.1f}% vs CT; at true size "
-          f"{a['true_size_median_mm']:.2f} / {a['true_size_p95_mm']:.2f} mm; shape {a['shape_median_mm']:.2f} mm; "
-          f"image match {np.mean(a['correlation']):.2f} ({report['seconds']} s) -> {out}")
+    print(
+        f"{args.dir}: talus {100 * (a['scale_fitted_over_ct'] - 1):+.1f}% vs CT; at true size "
+        f"{a['true_size_median_mm']:.2f} / {a['true_size_p95_mm']:.2f} mm; shape {a['shape_median_mm']:.2f} mm; "
+        f"image match {np.mean(a['correlation']):.2f} ({report['seconds']} s) -> {out}"
+    )
 
 
 if __name__ == "__main__":

@@ -40,14 +40,27 @@ def standard_manifest() -> dict[str, Any]:
         for part in ("ankle", "foot"):
             for n, code in enumerate(("ap", "oblique", "lateral"), 1):
                 cols, rows = (2400, 1700) if (part, code) == ("foot", "lateral") else (1700, 2400)
-                images.append({
-                    "name": f"{side}-{part}-{n}-{code}_sim",
-                    "exam": {"key": f"{side}-{part}", "side": side, "part": part},
-                    "view": {"code": code},
-                    "geometry": {"rows": rows, "cols": cols, "imager_pixel_spacing_mm": [spacing, spacing], "source_to_detector_mm": 1000.0},
-                    "central_ray": {"value_px": [(cols - 1) / 2, (rows - 1) / 2], "sigma_px": [10.0 / spacing, 10.0 / spacing]},
-                    "canonical": {"mirrored": side == "left", "matrix_canonical_from_original": canonical.matrix(side == "left", cols).tolist()},
-                })
+                images.append(
+                    {
+                        "name": f"{side}-{part}-{n}-{code}_sim",
+                        "exam": {"key": f"{side}-{part}", "side": side, "part": part},
+                        "view": {"code": code},
+                        "geometry": {
+                            "rows": rows,
+                            "cols": cols,
+                            "imager_pixel_spacing_mm": [spacing, spacing],
+                            "source_to_detector_mm": 1000.0,
+                        },
+                        "central_ray": {
+                            "value_px": [(cols - 1) / 2, (rows - 1) / 2],
+                            "sigma_px": [10.0 / spacing, 10.0 / spacing],
+                        },
+                        "canonical": {
+                            "mirrored": side == "left",
+                            "matrix_canonical_from_original": canonical.matrix(side == "left", cols).tolist(),
+                        },
+                    }
+                )
     return {"stage": 1, "images": images}
 
 
@@ -62,7 +75,9 @@ def _subject(template: dict[str, Any], rng: np.random.Generator) -> dict[str, An
     return {"points": points, "lines": lines, "ankle_center": np.array(template["ankle_center"], float) * scale}
 
 
-def _clip_segment(p0: np.ndarray, p1: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+def _clip_segment(
+    p0: np.ndarray, p1: np.ndarray, lo: np.ndarray, hi: np.ndarray
+) -> tuple[np.ndarray, np.ndarray] | None:
     """Liang-Barsky clip of a 2D segment to a box."""
     d = p1 - p0
     t0, t1 = 0.0, 1.0
@@ -82,7 +97,9 @@ def _clip_segment(p0: np.ndarray, p1: np.ndarray, lo: np.ndarray, hi: np.ndarray
     return p0 + t0 * d, p0 + t1 * d
 
 
-def simulate(manifest: dict[str, Any], catalog: dict[str, Any], template: dict[str, Any], seed: int) -> tuple[dict, dict]:
+def simulate(
+    manifest: dict[str, Any], catalog: dict[str, Any], template: dict[str, Any], seed: int
+) -> tuple[dict, dict]:
     rng = np.random.default_rng(seed)
     groups = {item["id"]: item["group"] for item in catalog["points"] + catalog["lines"]}
     levels = catalog["confidence_levels"]
@@ -97,7 +114,10 @@ def simulate(manifest: dict[str, Any], catalog: dict[str, Any], template: dict[s
         a = subj["ankle_center"]
         side_truth: dict[str, Any] = {
             "points": {k: v.tolist() for k, v in subj["points"].items()},
-            "lines": {k: {"point": v["point"].tolist(), "direction": v["direction"].tolist()} for k, v in subj["lines"].items()},
+            "lines": {
+                k: {"point": v["point"].tolist(), "direction": v["direction"].tolist()}
+                for k, v in subj["lines"].items()
+            },
             "ankle_center": a.tolist(),
             "views": {},
         }
@@ -137,7 +157,11 @@ def simulate(manifest: dict[str, Any], catalog: dict[str, Any], template: dict[s
             xc = np.array([*((target - c_true) * zc / sid), zc])
             t = xc - r_cam_leg @ centroid_leg
 
-            jitter = {grp: rng.normal(0, GROUP_JITTER_MM.get(grp, 1.0), 3) for grp in sorted(set(groups.values())) if grp != "leg"}
+            jitter = {
+                grp: rng.normal(0, GROUP_JITTER_MM.get(grp, 1.0), 3)
+                for grp in sorted(set(groups.values()))
+                if grp != "leg"
+            }
 
             def to_leg(pid: str) -> np.ndarray:
                 x = subj["points"][pid]
@@ -162,7 +186,12 @@ def simulate(manifest: dict[str, Any], catalog: dict[str, Any], template: dict[s
                     continue
                 conf = conf_names[rng.choice(len(conf_names), p=conf_p)]
                 uv_obs = uv + rng.normal(0, levels[conf]["sigma_mm"], 2)
-                marks["points"][pid] = {"x": uv_obs[0] / spacing, "y": uv_obs[1] / spacing, "confidence": conf, "updated": "sim"}
+                marks["points"][pid] = {
+                    "x": uv_obs[0] / spacing,
+                    "y": uv_obs[1] / spacing,
+                    "confidence": conf,
+                    "updated": "sim",
+                }
             for item in catalog["lines"]:
                 lid = item["id"]
                 if key not in item["views"]:
@@ -178,7 +207,12 @@ def simulate(manifest: dict[str, Any], catalog: dict[str, Any], template: dict[s
                 normal = np.array([-(q1 - q0)[1], (q1 - q0)[0]]) / np.linalg.norm(q1 - q0)
                 q0 = q0 + normal * rng.normal(0, levels[conf]["sigma_mm"])
                 q1 = q1 + normal * rng.normal(0, levels[conf]["sigma_mm"])
-                marks["lines"][lid] = {"p0": (q0 / spacing).tolist(), "p1": (q1 / spacing).tolist(), "confidence": conf, "updated": "sim"}
+                marks["lines"][lid] = {
+                    "p0": (q0 / spacing).tolist(),
+                    "p1": (q1 / spacing).tolist(),
+                    "confidence": conf,
+                    "updated": "sim",
+                }
             annotations["images"][name] = marks
 
             side_truth["views"][name] = {

@@ -53,7 +53,11 @@ def test_observations_sigma_mirror_and_coverage():
                 "lines": {"tibia_axis": {"p0": [500, 10], "p1": [520, 600], "confidence": "sure", "updated": "t"}},
                 "notVisible": ["calc_back"],
             },
-            "right-ankle-3-lateral_B": {"points": {"lat_malleolus_tip": _point(110, 210, "guess")}, "lines": {}, "notVisible": []},
+            "right-ankle-3-lateral_B": {
+                "points": {"lat_malleolus_tip": _point(110, 210, "guess")},
+                "lines": {},
+                "notVisible": [],
+            },
             "left-ankle-1-ap_C": {"points": {"lat_malleolus_tip": _point(10, 20)}, "lines": {}, "notVisible": []},
         },
     }

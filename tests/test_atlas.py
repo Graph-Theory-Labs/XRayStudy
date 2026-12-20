@@ -35,7 +35,9 @@ def test_plane_normal_ignores_outliers():
 
 def test_template_averages_and_derives_sesamoids(tmp_path):
     for i, dx in enumerate((-1.0, 1.0)):
-        pts = {k: (np.array(v) + [dx, 0, 0]).tolist() for k, v in HAND["points"].items() if not k.startswith("sesamoid")}
+        pts = {
+            k: (np.array(v) + [dx, 0, 0]).tolist() for k, v in HAND["points"].items() if not k.startswith("sesamoid")
+        }
         doc = {
             "points": pts,
             "lines": {k: {"point": v["point"], "direction": v["direction"]} for k, v in HAND["lines"].items()},

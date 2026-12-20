@@ -68,8 +68,16 @@ def solve_side(prob: Problem, mc_n: int, starts: int) -> dict[str, Any]:
             "view_key": view.key,
             "body": view.body,
             "beam": {
-                "angle_deg": {**_value(f"{n}|angle_deg", vals, sig, mc), "standard": nv["angle"], "standard_sigma": nv["sigma_dir"]},
-                "tilt_deg": {**_value(f"{n}|tilt_deg", vals, sig, mc), "standard": nv["tilt"], "standard_sigma": nv["sigma_dir"]},
+                "angle_deg": {
+                    **_value(f"{n}|angle_deg", vals, sig, mc),
+                    "standard": nv["angle"],
+                    "standard_sigma": nv["sigma_dir"],
+                },
+                "tilt_deg": {
+                    **_value(f"{n}|tilt_deg", vals, sig, mc),
+                    "standard": nv["tilt"],
+                    "standard_sigma": nv["sigma_dir"],
+                },
                 "roll_deg": _value(f"{n}|roll_deg", vals, sig, mc),
                 "meaning": ANGLE_MEANING[view.body],
             },
@@ -187,7 +195,9 @@ def cmd_solve(args) -> None:
                 f"{m['value']:7.3f} ± {m['sigma']:.3f} {'' if rms is None else f'{rms:9.2f}'}"
             )
         if res["fit"]["outliers"]:
-            print(f"  Check these marks (more than 3 sigma off): {[(o['image'], o['landmark']) for o in res['fit']['outliers']]}")
+            print(
+                f"  Check these marks (more than 3 sigma off): {[(o['image'], o['landmark']) for o in res['fit']['outliers']]}"
+            )
 
 
 def _films(stage1: Path) -> dict[str, Any]:
@@ -224,12 +234,16 @@ def cmd_evaluate(args) -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(res, indent=1))
     print(f"{args.trials} simulated subjects x 2 sides, uncertainty: {res['uncertainty']}, {time.time() - t0:.0f}s")
-    print(f"{'quantity':20s} {'n':>5s} {'median |err|':>13s} {'90% |err|':>10s} {'median σ':>9s} {'≤1σ':>5s} {'≤2σ':>5s}")
+    print(
+        f"{'quantity':20s} {'n':>5s} {'median |err|':>13s} {'90% |err|':>10s} {'median σ':>9s} {'≤1σ':>5s} {'≤2σ':>5s}"
+    )
     for k, v in res["summary"].items():
         cov1 = f"{v['within_1_sigma']:.0%}" if "within_1_sigma" in v else "-"
         cov2 = f"{v['within_2_sigma']:.0%}" if "within_2_sigma" in v else "-"
         ms = f"{v['median_sigma']:.2f}" if "median_sigma" in v else "-"
-        print(f"{k:20s} {v['n']:5d} {v['median_abs_error']:13.2f} {v['p90_abs_error']:10.2f} {ms:>9s} {cov1:>5s} {cov2:>5s}")
+        print(
+            f"{k:20s} {v['n']:5d} {v['median_abs_error']:13.2f} {v['p90_abs_error']:10.2f} {ms:>9s} {cov1:>5s} {cov2:>5s}"
+        )
     print(f"Wrote {args.out}")
 
 

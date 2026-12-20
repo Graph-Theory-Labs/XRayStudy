@@ -151,7 +151,9 @@ def build_state(side: Side, bones: dict[str, AtlasBone]) -> FitState:
         p[f"foot_rot:{i}"] = torch.tensor(v.phi, dtype=torch.float32, device=DEVICE)
         p[f"foot_trans:{i}"] = torch.tensor(v.tau, dtype=torch.float32, device=DEVICE)
         uu, vv = np.meshgrid(v.u, v.v)
-        dirs = np.stack([(uu - v.principal[0]) / v.sid, (vv - v.principal[1]) / v.sid, np.ones_like(uu)], -1).reshape(-1, 3)
+        dirs = np.stack([(uu - v.principal[0]) / v.sid, (vv - v.principal[1]) / v.sid, np.ones_like(uu)], -1).reshape(
+            -1, 3
+        )
         img = torch.tensor(np.nan_to_num(v.image, nan=0.0), device=DEVICE)
         usable = torch.tensor(np.isfinite(v.image) & v.anatomy & ~v.skin_band, device=DEVICE)
         vts.append(ViewTensors(v, torch.tensor(dirs, dtype=torch.float32, device=DEVICE), v.image.shape, img, usable))
@@ -190,15 +192,29 @@ def _z_range(st: FitState, i: int) -> tuple[float, float]:
         return float(z.min()) - 10.0, float(z.max()) + 10.0
 
 
-def render(st: FitState, i: int, names: tuple[str, ...], edge_mm: float, dz: float) -> tuple[torch.Tensor, torch.Tensor]:
+def render(
+    st: FitState, i: int, names: tuple[str, ...], edge_mm: float, dz: float
+) -> tuple[torch.Tensor, torch.Tensor]:
     r_cam, t_cam, r_phi, a, tau = view_pose(st, i)
     p = st.params
     vt = st.views[i]
     sub = {n: st.bones[n] for n in names}
     img, upper = render_view(
-        vt.rays, vt.z_range, dz, r_cam, t_cam, r_phi, a, tau, sub, torch.exp(p["log_scale"]),
-        {n: axis_angle(p[f"rot:{n}"]) for n in names}, {n: p[f"trans:{n}"] for n in names},
-        {n: p[f"shape:{n}"] for n in names if f"shape:{n}" in p}, edge_mm, LEG_LIMIT_MM,
+        vt.rays,
+        vt.z_range,
+        dz,
+        r_cam,
+        t_cam,
+        r_phi,
+        a,
+        tau,
+        sub,
+        torch.exp(p["log_scale"]),
+        {n: axis_angle(p[f"rot:{n}"]) for n in names},
+        {n: p[f"trans:{n}"] for n in names},
+        {n: p[f"shape:{n}"] for n in names if f"shape:{n}" in p},
+        edge_mm,
+        LEG_LIMIT_MM,
     )
     return img.reshape(vt.shape), upper.reshape(vt.shape)
 
@@ -217,6 +233,7 @@ def roi_mask(st: FitState, i: int, rendered: torch.Tensor, upper: torch.Tensor, 
 @dataclass
 class Scale:
     """One step of the coarse-to-fine schedule."""
+
     hp_mm: float  # high-pass: remove structure wider than this
     smooth_mm: float  # then blur both images by this much
     reach_mm: float  # compare within this distance of the simulated bones
@@ -271,8 +288,22 @@ def optimize(st: FitState, iters: int, sc: Scale, views: list[int] | None = None
     train = train or (lambda k: True)
     groups = [
         {"params": [st.params["log_scale"]], "lr": 0.002 * sc.lr},
-        {"params": [t for k, t in st.params.items() if k.startswith("rot:") or k.startswith("cam_rot:") or k.startswith("foot_rot:")], "lr": 0.004 * sc.lr},
-        {"params": [t for k, t in st.params.items() if k.startswith("trans:") or k.startswith("cam_trans:") or k.startswith("foot_trans:")], "lr": 0.15 * sc.lr},
+        {
+            "params": [
+                t
+                for k, t in st.params.items()
+                if k.startswith("rot:") or k.startswith("cam_rot:") or k.startswith("foot_rot:")
+            ],
+            "lr": 0.004 * sc.lr,
+        },
+        {
+            "params": [
+                t
+                for k, t in st.params.items()
+                if k.startswith("trans:") or k.startswith("cam_trans:") or k.startswith("foot_trans:")
+            ],
+            "lr": 0.15 * sc.lr,
+        },
         {"params": [t for k, t in st.params.items() if k.startswith("shape:")], "lr": 0.05 * sc.lr},
         {"params": [t for k, t in st.params.items() if k.startswith("cam_depth:")], "lr": 2.0 * sc.lr},
     ]
@@ -293,7 +324,9 @@ def optimize(st: FitState, iters: int, sc: Scale, views: list[int] | None = None
         pl.backward()
         opt.step()
         if it % 10 == 0 or it == iters - 1:
-            log(f"    iter {it:3d}  mean correlation {np.mean(scores):.4f}  prior {float(pl.detach()):.2f}  ({time.time() - t0:.0f}s)")
+            log(
+                f"    iter {it:3d}  mean correlation {np.mean(scores):.4f}  prior {float(pl.detach()):.2f}  ({time.time() - t0:.0f}s)"
+            )
 
 
 def scores(st: FitState, sc: Scale = FINE, views: list[int] | None = None) -> list[float]:
@@ -335,7 +368,9 @@ MODES = {
 }
 
 
-def fit_side(st: FitState, mode: str, iters: tuple[int, ...] = (40, 40, 40), views: list[int] | None = None, log=print) -> None:
+def fit_side(
+    st: FitState, mode: str, iters: tuple[int, ...] = (40, 40, 40), views: list[int] | None = None, log=print
+) -> None:
     """Run the coarse-to-fine schedule on what ``MODES[mode]`` lets move."""
     for sc, n in zip(SCHEDULE, iters):
         log(f"  scale: high-pass {sc.hp_mm:g} mm, smooth {sc.smooth_mm:g} mm, {n} iterations")

@@ -46,7 +46,9 @@ def load_synth(recs: list[dict[str, Any]], ids: list[str]) -> dict[str, Any]:
     ok = torch.zeros(n, len(ids), dtype=torch.bool)
     for i, r in enumerate(recs):
         if abs(r["pixel_mm"] - PIXEL_MM) > 1e-6:
-            raise SystemExit(f"{r['image']} is at {r['pixel_mm']} mm per pixel; the detector needs --pixel-mm {PIXEL_MM}")
+            raise SystemExit(
+                f"{r['image']} is at {r['pixel_mm']} mm per pixel; the detector needs --pixel-mm {PIXEL_MM}"
+            )
         a = tifffile.imread(r["image"])
         oy, ox = (CANVAS - a.shape[0]) // 2, (CANVAS - a.shape[1]) // 2  # centered on the canvas
         img[i, oy : oy + a.shape[0], ox : ox + a.shape[1]] = torch.from_numpy(a)
@@ -56,13 +58,17 @@ def load_synth(recs: list[dict[str, Any]], ids: list[str]) -> dict[str, Any]:
                 xy[i, j] = torch.tensor([p["x"] + ox, p["y"] + oy])
                 ok[i, j] = p["in_field"]
     return {
-        "img": img, "xy": xy, "ok": ok,
+        "img": img,
+        "xy": xy,
+        "ok": ok,
         "view": torch.tensor([VIEWS.index(r["view_key"]) for r in recs]),
         "val": torch.tensor([r["case"] in VAL_CASES for r in recs]),
     }
 
 
-def augment(img: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor, gen: torch.Generator) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+def augment(
+    img: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor, gen: torch.Generator
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """img (B, 1, C, C) attenuation with the film centered, xy (B, L, 2) canvas pixels, ok (B, L)."""
     B, dev = img.shape[0], img.device
     u = lambda lo, hi, *shape: torch.rand(*(shape or (B,)), device=dev, generator=gen) * (hi - lo) + lo
@@ -71,8 +77,12 @@ def augment(img: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor, gen: torch.Ge
     c_in, c_out = torch.full((B, 2), (CANVAS - 1) / 2, device=dev), (CANVAS - 1) / 2 + u(-45, 45, B, 2)
     cos, sin = torch.cos(th) * s, torch.sin(th) * s
     R = torch.stack([torch.stack([cos, -sin], -1), torch.stack([sin, cos], -1)], -2)  # (B, 2, 2)
-    grid_out = torch.stack(torch.meshgrid(torch.arange(CANVAS, device=dev), torch.arange(CANVAS, device=dev), indexing="xy"), -1).float()
-    src = torch.einsum("bij,bhwj->bhwi", torch.linalg.inv(R), grid_out[None] - c_out[:, None, None]) + c_in[:, None, None]
+    grid_out = torch.stack(
+        torch.meshgrid(torch.arange(CANVAS, device=dev), torch.arange(CANVAS, device=dev), indexing="xy"), -1
+    ).float()
+    src = (
+        torch.einsum("bij,bhwj->bhwi", torch.linalg.inv(R), grid_out[None] - c_out[:, None, None]) + c_in[:, None, None]
+    )
     out = F.grid_sample(img, (2 * src + 1) / CANVAS - 1, mode="bilinear", padding_mode="zeros", align_corners=False)
     xy = torch.einsum("bij,blj->bli", R, xy - c_in[:, None]) + c_out[:, None]
 
@@ -82,7 +92,9 @@ def augment(img: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor, gen: torch.Ge
     half[u(0, 1) < 0.5] = 1e4
     d = grid_out[None] - (CANVAS / 2 + u(-25, 25, B, 2))[:, None, None]
     a_, b_ = torch.cos(phi)[:, None, None], torch.sin(phi)[:, None, None]
-    inside = ((d[..., 0] * a_ + d[..., 1] * b_).abs() < half[:, 0, None, None]) & ((-d[..., 0] * b_ + d[..., 1] * a_).abs() < half[:, 1, None, None])
+    inside = ((d[..., 0] * a_ + d[..., 1] * b_).abs() < half[:, 0, None, None]) & (
+        (-d[..., 0] * b_ + d[..., 1] * a_).abs() < half[:, 1, None, None]
+    )
     out = out * inside[:, None]
     xi, yi = xy[..., 0].round().long().clamp(0, CANVAS - 1), xy[..., 1].round().long().clamp(0, CANVAS - 1)
     in_canvas = (xy[..., 0] > 3) & (xy[..., 0] < CANVAS - 4) & (xy[..., 1] > 3) & (xy[..., 1] < CANVAS - 4)
@@ -111,7 +123,9 @@ def targets(xy: torch.Tensor) -> torch.Tensor:
     return t / t.sum(-1, keepdim=True).clamp(min=1e-9)
 
 
-def loss_fn(maps: torch.Tensor, present: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+def loss_fn(
+    maps: torch.Tensor, present: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor]:
     logp = maps.flatten(2).float().log_softmax(-1)
     ce = -(targets(xy) * logp).sum(-1)
     where = (ce * ok).sum() / ok.sum().clamp(min=1)
@@ -141,12 +155,24 @@ def load_real(stage1: Path, annotations: Path | None = None) -> list[dict[str, A
         oy, ox = (CANVAS - h) // 2, (CANVAS - w) // 2
         canvas[oy : oy + h, ox : ox + w] = small
         marks = ann.get(rec["name"], {}).get("points", {})
-        out.append({
-            "name": rec["name"], "side": rec["exam"]["side"], "view": f"{rec['exam']['part']}-{rec['view']['code']}",
-            "attn": canvas, "factor": f, "offset": (ox, oy),
-            # Pixel centers: big pixel x covers small pixel (x - (f - 1) / 2) / f.
-            "marks": {k: {"xy": ((v["x"] - (f - 1) / 2) / f + ox, (v["y"] - (f - 1) / 2) / f + oy), "confidence": v["confidence"]} for k, v in marks.items()},
-        })
+        out.append(
+            {
+                "name": rec["name"],
+                "side": rec["exam"]["side"],
+                "view": f"{rec['exam']['part']}-{rec['view']['code']}",
+                "attn": canvas,
+                "factor": f,
+                "offset": (ox, oy),
+                # Pixel centers: big pixel x covers small pixel (x - (f - 1) / 2) / f.
+                "marks": {
+                    k: {
+                        "xy": ((v["x"] - (f - 1) / 2) / f + ox, (v["y"] - (f - 1) / 2) / f + oy),
+                        "confidence": v["confidence"],
+                    }
+                    for k, v in marks.items()
+                },
+            }
+        )
     return out
 
 
@@ -162,12 +188,23 @@ def score_real(model: Detector, real: list[dict[str, Any]], ids: list[str], devi
         for j, pid in enumerate(ids):
             x, y = pred["xy"][i, j].tolist()
             row = {
-                "image": r["name"], "view": r["view"], "side": r["side"], "landmark": pid, "x": x, "y": y,
-                "sigma_mm": float(pred["spread_px"][i, j]) * PIXEL_MM, "present": float(pred["present"][i, j]),
+                "image": r["name"],
+                "view": r["view"],
+                "side": r["side"],
+                "landmark": pid,
+                "x": x,
+                "y": y,
+                "sigma_mm": float(pred["spread_px"][i, j]) * PIXEL_MM,
+                "present": float(pred["present"][i, j]),
             }
             if pid in r["marks"]:
                 mx, my = r["marks"][pid]["xy"]
-                row |= {"hand_x": mx, "hand_y": my, "confidence": r["marks"][pid]["confidence"], "error_mm": math.hypot(x - mx, y - my) * PIXEL_MM}
+                row |= {
+                    "hand_x": mx,
+                    "hand_y": my,
+                    "confidence": r["marks"][pid]["confidence"],
+                    "error_mm": math.hypot(x - mx, y - my) * PIXEL_MM,
+                }
             rows.append(row)
     return rows
 
@@ -198,7 +235,9 @@ def usable_marks(
         if row["present"] < 0.5 or conf is None or row["view"] not in usual[row["landmark"]]:
             continue
         f, (ox, oy) = films[row["image"]]["factor"], films[row["image"]]["offset"]
-        out.append({**row, "x": (row["x"] - ox) * f + (f - 1) / 2, "y": (row["y"] - oy) * f + (f - 1) / 2, "confidence": conf})
+        out.append(
+            {**row, "x": (row["x"] - ox) * f + (f - 1) / 2, "y": (row["y"] - oy) * f + (f - 1) / 2, "confidence": conf}
+        )
     return out
 
 
@@ -206,7 +245,14 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, float]:
     e = np.array([r["error_mm"] for r in rows if "error_mm" in r])
     if not len(e):
         return {"n": 0}
-    return {"n": int(len(e)), "median_mm": float(np.median(e)), "mean_mm": float(e.mean()), "within_2mm": float((e <= 2).mean()), "within_5mm": float((e <= 5).mean()), "within_10mm": float((e <= 10).mean())}
+    return {
+        "n": int(len(e)),
+        "median_mm": float(np.median(e)),
+        "mean_mm": float(e.mean()),
+        "within_2mm": float((e <= 2).mean()),
+        "within_5mm": float((e <= 5).mean()),
+        "within_10mm": float((e <= 10).mean()),
+    }
 
 
 def train(data: Path, out: Path, epochs: int, batch: int, lr: float, seed: int, catalog: dict[str, Any]) -> None:
@@ -218,7 +264,9 @@ def train(data: Path, out: Path, epochs: int, batch: int, lr: float, seed: int, 
     t0 = time.time()
     d = load_synth(recs, ids)
     tr, va = (~d["val"]).nonzero()[:, 0], d["val"].nonzero()[:, 0]
-    print(f"{len(tr)} training and {len(va)} held-out simulated films, {len(ids)} landmarks (loaded in {time.time() - t0:.0f} s)")
+    print(
+        f"{len(tr)} training and {len(va)} held-out simulated films, {len(ids)} landmarks (loaded in {time.time() - t0:.0f} s)"
+    )
     # Any real films with marks are scored after each epoch, as a progress check only.
     stage1, marks = Path("data/stage1"), Path("data/stage2/annotations.json")
     real = load_real(stage1, marks) if (stage1 / "manifest.json").exists() and marks.exists() else []
@@ -231,7 +279,12 @@ def train(data: Path, out: Path, epochs: int, batch: int, lr: float, seed: int, 
     log = []
 
     def batch_of(idx: torch.Tensor) -> tuple[torch.Tensor, ...]:
-        return d["img"][idx].to(device).float()[:, None], d["xy"][idx].to(device), d["ok"][idx].to(device), d["view"][idx].to(device)
+        return (
+            d["img"][idx].to(device).float()[:, None],
+            d["xy"][idx].to(device),
+            d["ok"][idx].to(device),
+            d["view"][idx].to(device),
+        )
 
     for epoch in range(epochs):
         model.train()
@@ -261,13 +314,28 @@ def train(data: Path, out: Path, epochs: int, batch: int, lr: float, seed: int, 
         e = torch.cat(errs)
         rs = summarize(score_real(model, real, ids, device)) if real else {}
         entry = {
-            "epoch": epoch + 1, "loss_where": run[0] / run[2], "loss_there": run[1] / run[2],
-            "sim_median_mm": float(e.median()), "sim_within_5mm": float((e <= 5).float().mean()),
-            "real_median_mm": rs.get("median_mm"), "real_within_5mm": rs.get("within_5mm"), "minutes": (time.time() - t0) / 60,
+            "epoch": epoch + 1,
+            "loss_where": run[0] / run[2],
+            "loss_there": run[1] / run[2],
+            "sim_median_mm": float(e.median()),
+            "sim_within_5mm": float((e <= 5).float().mean()),
+            "real_median_mm": rs.get("median_mm"),
+            "real_within_5mm": rs.get("within_5mm"),
+            "minutes": (time.time() - t0) / 60,
         }
         log.append(entry)
         print(json.dumps({k: round(v, 3) if isinstance(v, float) else v for k, v in entry.items()}), flush=True)
-        torch.save({"model": model.state_dict(), "landmarks": ids, "views": VIEWS, "pixel_mm": PIXEL_MM, "canvas": CANVAS, "epoch": epoch + 1}, out / "model.pt")
+        torch.save(
+            {
+                "model": model.state_dict(),
+                "landmarks": ids,
+                "views": VIEWS,
+                "pixel_mm": PIXEL_MM,
+                "canvas": CANVAS,
+                "epoch": epoch + 1,
+            },
+            out / "model.pt",
+        )
         (out / "log.json").write_text(json.dumps(log, indent=1))
 
 

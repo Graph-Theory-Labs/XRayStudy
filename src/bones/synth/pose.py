@@ -44,7 +44,9 @@ class Widening:
     """How the continued leg widens: soft tissue outside an ellipse around the shin bones is stretched outward."""
 
     center: np.ndarray  # voxel index on the face the leg leaves through: the middle of the shin bones there
-    metric: np.ndarray  # 3x3: offset @ metric @ offset = 1 on the ellipse; inside it, where the bones are, nothing changes
+    metric: (
+        np.ndarray
+    )  # 3x3: offset @ metric @ offset = 1 on the ellipse; inside it, where the bones are, nothing changes
     growth: float  # stretch added per voxel traveled past the face, at the face
     settle: float  # voxels past the face over which the stretching levels off
 
@@ -55,7 +57,13 @@ def stretch(over, widen: Widening):
     return 1.0 + widen.growth * widen.settle * (1.0 - exp(-over / widen.settle))
 
 
-def slide_back(idx: torch.Tensor, shape: torch.Tensor, axis: int | None, direction: torch.Tensor | None, widen: Widening | None = None) -> torch.Tensor:
+def slide_back(
+    idx: torch.Tensor,
+    shape: torch.Tensor,
+    axis: int | None,
+    direction: torch.Tensor | None,
+    widen: Widening | None = None,
+) -> torch.Tensor:
     """Points past the face the leg leaves through read that face's slice, slid along the leg.
 
     With ``widen``, a point outside the ellipse reads from nearer the ellipse, along the line
@@ -106,7 +114,9 @@ def warp(
 
     # Where does the foot end up? Grow the grid to hold it.
     src = ((dens > 0) & (weight > 0.3)).nonzero()[::7]
-    moved = c + _rotate(src.float() @ A[:3, :3].T + A[:3, 3] - c, k, angle_rad * weight[src[:, 0], src[:, 1], src[:, 2]])
+    moved = c + _rotate(
+        src.float() @ A[:3, :3].T + A[:3, 3] - c, k, angle_rad * weight[src[:, 0], src[:, 1], src[:, 2]]
+    )
     moved = moved @ Ainv[:3, :3].T + Ainv[:3, 3]
     if len(src):
         pad_lo = (-(moved.amin(0).floor() - margin)).clamp(min=0).long()

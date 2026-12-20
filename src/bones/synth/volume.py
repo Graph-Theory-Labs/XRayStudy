@@ -26,7 +26,9 @@ REACH_MM = 60.0  # soft tissue farther than this from the foot's bones isn't the
 OPEN_MM = 3.5  # anything thinner than twice this is cut away from the foot
 SUPPORT_HU = 250.0  # the scanner's cradle is about 400; skin, fat and muscle stay below 150
 MARGIN_VOX = 3
-SEAM_MM = 12.0  # the top of the scan fades into its own average over this length, so the continued leg starts without a seam
+SEAM_MM = (
+    12.0  # the top of the scan fades into its own average over this length, so the continued leg starts without a seam
+)
 TAPER_MM = 20.0  # the leg's widening is measured over this much of the top of the scan
 SETTLE_MM = 100.0  # ... and levels off over this length of continued leg
 MAX_STRETCH = 2.0  # most the continued leg's outer soft tissue is ever stretched
@@ -59,7 +61,10 @@ class FootVolume:
 
     def landmark_world(self, groups: dict[str, str]) -> dict[str, np.ndarray]:
         """Every landmark point in world mm. ``groups`` maps landmark id -> rigid group."""
-        return {k: self.to_world(v, "leg" if groups.get(k) == "leg" else "foot") for k, v in self.landmarks["points"].items()}
+        return {
+            k: self.to_world(v, "leg" if groups.get(k) == "leg" else "foot")
+            for k, v in self.landmarks["points"].items()
+        }
 
 
 def isolate(ct: np.ndarray, own: np.ndarray, other: np.ndarray, zooms: np.ndarray) -> np.ndarray:
@@ -95,7 +100,9 @@ def _leg_up(vol: np.ndarray, axis: int, direction: np.ndarray) -> tuple[np.ndarr
     return (v if direction[axis] > 0 else v[::-1]), np.delete(direction / abs(direction[axis]), axis)
 
 
-def measure_widening(dens: np.ndarray, leg_bone: np.ndarray, axis: int, direction: np.ndarray, mm_per_slice: float) -> Widening | None:
+def measure_widening(
+    dens: np.ndarray, leg_bone: np.ndarray, axis: int, direction: np.ndarray, mm_per_slice: float
+) -> Widening | None:
     """How fast the leg's soft tissue is widening at the top of the scan.
 
     The shin bones do not widen there but the tissue around them does, so the continued leg
@@ -200,8 +207,14 @@ def load_feet(case: str) -> list[FootVolume]:
         fade_top_to_mean(dens, up_axis, up_vox, int(round(SEAM_MM / mm_per_slice)))
         out.append(
             FootVolume(
-                foot=foot, landmarks=lm, dens=dens, blend=blend, world_from_vox=world_from_vox,
-                extend_axis=up_axis, extend_dir=up_vox, extend_widen=widen,
+                foot=foot,
+                landmarks=lm,
+                dens=dens,
+                blend=blend,
+                world_from_vox=world_from_vox,
+                extend_axis=up_axis,
+                extend_dir=up_vox,
+                extend_widen=widen,
             )
         )
     return out

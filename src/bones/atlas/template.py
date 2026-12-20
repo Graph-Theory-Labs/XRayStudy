@@ -42,8 +42,13 @@ def build_template(feet_dir: Path, hand_template: dict[str, Any]) -> dict[str, A
     ankle = np.mean([f["ankle_center"] for f in feet], axis=0)
     rel = Rotation.from_matrix(np.stack([np.array(f["foot_in_leg_rotation"]) for f in feet]))
     rv = np.degrees(rel.as_rotvec())
-    length = np.array([np.array(f["points"]["hallux_tip"])[1] - np.array(f["points"]["calc_back"])[1]
-                       for f in feet if "hallux_tip" in f["points"]])
+    length = np.array(
+        [
+            np.array(f["points"]["hallux_tip"])[1] - np.array(f["points"]["calc_back"])[1]
+            for f in feet
+            if "hallux_tip" in f["points"]
+        ]
+    )
     return {
         "about": "Average 3D layout of the catalog landmarks, measured from 60 feet in 30 cadaver CT scans "
         "(BoneHub/vsd-feet-seg, CC BY-NC-SA 4.0; Fischer 2023). Left feet mirrored to right. Same frames "
@@ -60,7 +65,10 @@ def build_template(feet_dir: Path, hand_template: dict[str, Any]) -> dict[str, A
         "spread_mm": {k: np.round(v, 2).tolist() for k, v in sorted(spread.items())},
         "count": counts,
         "lines": lines,
-        "bone_length_heel_to_big_toe_mm": {"mean": round(float(length.mean()), 1), "sd": round(float(length.std(ddof=1)), 1)},
+        "bone_length_heel_to_big_toe_mm": {
+            "mean": round(float(length.mean()), 1),
+            "sd": round(float(length.std(ddof=1)), 1),
+        },
         "cadaver_foot_in_leg_rotation_deg": {
             "note": "foot frame relative to leg frame in the scans (rotation vector about leg x, y, z); "
             "cadaver ankles are usually pointed, so this is not a standing posture",

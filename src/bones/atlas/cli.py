@@ -52,8 +52,10 @@ def cmd_template(args) -> None:
     ct = build_template(args.out / "feet", hand)
     Path("catalog/foot_template_ct.json").write_text(json.dumps(ct, indent=1))
     d = compare(ct, hand)
-    print(f"Wrote catalog/foot_template_ct.json from {ct['source_feet']} feet; "
-          f"median distance from the hand-made template {sorted(d.values())[len(d) // 2]} mm")
+    print(
+        f"Wrote catalog/foot_template_ct.json from {ct['source_feet']} feet; "
+        f"median distance from the hand-made template {sorted(d.values())[len(d) // 2]} mm"
+    )
 
 
 def cmd_export(args) -> None:
@@ -67,7 +69,12 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=Path("data/atlas"))
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("download", cmd_download), ("build", cmd_build), ("template", cmd_template), ("export", cmd_export)):
+    for name, fn in (
+        ("download", cmd_download),
+        ("build", cmd_build),
+        ("template", cmd_template),
+        ("export", cmd_export),
+    ):
         sub.add_parser(name).set_defaults(func=fn)
     args = ap.parse_args(argv)
     args.func(args)

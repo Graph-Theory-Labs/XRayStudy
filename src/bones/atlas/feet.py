@@ -197,6 +197,7 @@ def compute_frames(foot: Foot) -> None:
         heads[i] = _end(v, ax, 0.12)
     y0 = heads[2].mean(0) - c_calc
     y0 /= np.linalg.norm(y0)
+
     # Plantar plane through the bottoms of the 1st and 5th heads and the heel (lowest = most
     # opposite the leg axis).
     def lowest(v: np.ndarray) -> np.ndarray:
@@ -330,7 +331,9 @@ def landmarks(foot: Foot) -> dict[str, Any]:
     plafond = tib[near & above]
     if len(plafond) >= 10:
         mid = plafond.mean(0)
-        out["tibia_plafond_mid"] = plafond[np.argmin(np.linalg.norm(plafond[:, :2] - mid[:2], axis=1) - 0.1 * plafond[:, 2])]
+        out["tibia_plafond_mid"] = plafond[
+            np.argmin(np.linalg.norm(plafond[:, :2] - mid[:2], axis=1) - 0.1 * plafond[:, 2])
+        ]
         out["tibia_plafond_front"] = plafond[np.argmax(plafond[:, 1])]
         out["tibia_plafond_back"] = plafond[np.argmin(plafond[:, 1])]
 
@@ -372,7 +375,11 @@ def landmarks(foot: Foot) -> dict[str, Any]:
             d = _axis(c)
             if d[2] < 0:
                 d = -d
-            lines[f"{bone}_axis"] = {"point": c.mean(0).tolist(), "direction": d.tolist(), "length_mm": float(np.ptp(c[:, 2]))}
+            lines[f"{bone}_axis"] = {
+                "point": c.mean(0).tolist(),
+                "direction": d.tolist(),
+                "length_mm": float(np.ptp(c[:, 2])),
+            }
     ankle_center = (np.asarray(out["med_malleolus_tip"]) + np.asarray(out["lat_malleolus_tip"])) / 2
     rel, trans = foot.leg_from_foot()
     return {

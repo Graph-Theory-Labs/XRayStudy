@@ -30,7 +30,9 @@ APPROX_MM = 3.5  # spread up to here is graded "approx"; wider ones, up to --max
 
 
 def cmd_train(args) -> None:
-    T.train(Path(args.data), Path(args.out), args.epochs, args.batch, args.lr, args.seed, json.loads(CATALOG.read_text()))
+    T.train(
+        Path(args.data), Path(args.out), args.epochs, args.batch, args.lr, args.seed, json.loads(CATALOG.read_text())
+    )
 
 
 def cmd_eval(args) -> None:
@@ -49,11 +51,15 @@ def cmd_eval(args) -> None:
     def line(label: str, sel: list[dict]) -> None:
         s = T.summarize(sel)
         if s["n"]:
-            print(f"  {label:26s} n={s['n']:3d}  median {s['median_mm']:5.1f} mm  mean {s['mean_mm']:5.1f}  within 2 mm {s['within_2mm']:4.0%}  5 mm {s['within_5mm']:4.0%}  10 mm {s['within_10mm']:4.0%}")
+            print(
+                f"  {label:26s} n={s['n']:3d}  median {s['median_mm']:5.1f} mm  mean {s['mean_mm']:5.1f}  within 2 mm {s['within_2mm']:4.0%}  5 mm {s['within_5mm']:4.0%}  10 mm {s['within_10mm']:4.0%}"
+            )
 
     if json.loads(MARKS.read_text()).get("source") == SOURCE:
         print(f"WARNING: a detector placed the marks in {MARKS}, so these scores don't measure its accuracy.")
-    print(f"Detector against the marks in {MARKS} on {len(real)} real films ({not_covered} marks are on landmarks it doesn't have)")
+    print(
+        f"Detector against the marks in {MARKS} on {len(real)} real films ({not_covered} marks are on landmarks it doesn't have)"
+    )
     line("all", scored)
     print("By view")
     for v in sorted({r["view"] for r in scored}):
@@ -71,7 +77,9 @@ def cmd_eval(args) -> None:
     e, sg = np.array([r["error_mm"] for r in scored]), np.array([r["sigma_mm"] for r in scored])
     if len(e) > 4:
         tight = sg <= np.median(sg)
-        print(f"Its own spread: median error {np.median(e[tight]):.1f} mm for the tighter half of predictions, {np.median(e[~tight]):.1f} mm for the looser half")
+        print(
+            f"Its own spread: median error {np.median(e[tight]):.1f} mm for the tighter half of predictions, {np.median(e[~tight]):.1f} mm for the looser half"
+        )
         hit = np.array([r["present"] > 0.5 for r in scored])
         print(f"Says 'in the picture' for {hit.mean():.0%} of the marked landmarks")
     (out / "real_scores.json").write_text(json.dumps({"summary": T.summarize(scored), "rows": rows}, indent=1))
@@ -92,7 +100,9 @@ def cmd_eval(args) -> None:
         ox, oy = r["offset"]
         tiles.append(im.crop((ox * 2, oy * 2, 960 - ox * 2, 960 - oy * 2)))
     stack([strip(tiles[k : k + 6], 700) for k in range(0, len(tiles), 6)]).save(out / "real_overlay.jpg", quality=88)
-    print(f"Wrote {out / 'real_scores.json'} and {out / 'real_overlay.jpg'} (green ring = stage 2 mark, red dot = detector; {PIXEL_MM} mm per pixel)")
+    print(
+        f"Wrote {out / 'real_scores.json'} and {out / 'real_overlay.jpg'} (green ring = stage 2 mark, red dot = detector; {PIXEL_MM} mm per pixel)"
+    )
 
 
 def to_annotations(rows: list[dict], real: list[dict], catalog: dict, skip: set[str], max_sigma_mm: float) -> dict:
@@ -101,10 +111,19 @@ def to_annotations(rows: list[dict], real: list[dict], catalog: dict, skip: set[
     for m in T.usable_marks(rows, real, catalog, APPROX_MM, max_sigma_mm):
         if m["landmark"] not in skip:
             images[m["image"]]["points"][m["landmark"]] = {
-                "x": round(m["x"], 1), "y": round(m["y"], 1),
-                "confidence": m["confidence"], "updated": "detector", "sigma_mm": round(m["sigma_mm"], 2),
+                "x": round(m["x"], 1),
+                "y": round(m["y"], 1),
+                "confidence": m["confidence"],
+                "updated": "detector",
+                "sigma_mm": round(m["sigma_mm"], 2),
             }
-    return {"version": 1, "catalogVersion": catalog["version"], "updated": "detector", "source": SOURCE, "images": images}
+    return {
+        "version": 1,
+        "catalogVersion": catalog["version"],
+        "updated": "detector",
+        "source": SOURCE,
+        "images": images,
+    }
 
 
 def cmd_annotate(args) -> None:

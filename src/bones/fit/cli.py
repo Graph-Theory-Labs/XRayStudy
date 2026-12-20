@@ -49,18 +49,25 @@ def cmd_run(args) -> None:
             "mode": args.mode,
             "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "scale_vs_atlas": float(torch.exp(st.params["log_scale"])),
-            "views": [{"name": n, "correlation_before": round(b, 3), "correlation_after": round(a, 3)}
-                      for n, b, a in zip(names, before, after)],
-            "shape_sd": {k.split(":")[1]: [round(x, 2) for x in v.detach().cpu().tolist()]
-                         for k, v in st.params.items() if k.startswith("shape:")},
+            "views": [
+                {"name": n, "correlation_before": round(b, 3), "correlation_after": round(a, 3)}
+                for n, b, a in zip(names, before, after)
+            ],
+            "shape_sd": {
+                k.split(":")[1]: [round(x, 2) for x in v.detach().cpu().tolist()]
+                for k, v in st.params.items()
+                if k.startswith("shape:")
+            },
             "fitted_bones": list(fit.FIT_BONES),
             "notes": "Correlation is between high-pass filtered real and simulated X-rays (bone edges) near the "
-                     "modeled bones; toes are placed from landmarks only.",
+            "modeled bones; toes are placed from landmarks only.",
             "params": {k: v.detach().cpu().tolist() for k, v in st.params.items()},
         }
         (OUT / f"{side}.json").write_text(json.dumps(report, indent=1))
         _export(st)
-        print(f"  correlation {np.mean(before):.3f} -> {np.mean(after):.3f}; wrote {OUT / f'{side}_foot.glb'} ({time.time() - t0:.0f}s)")
+        print(
+            f"  correlation {np.mean(before):.3f} -> {np.mean(after):.3f}; wrote {OUT / f'{side}_foot.glb'} ({time.time() - t0:.0f}s)"
+        )
 
 
 def _export(st: fit.FitState) -> None:
@@ -107,17 +114,25 @@ def _export(st: fit.FitState) -> None:
         rec["radius_m"] = rec.pop("radius_mm") * 0.001
         rec["zoom_distance_m"] = rec.pop("zoom_distance_mm") * 0.001
         records.append(rec)
-        print(f"  right talus from the CT: scaled {info['scale_to_fitted_foot']:.3f} to the fitted foot, "
-              f"ICP rms {info['rms_mm']:.2f} mm, fitted vs real shape median {info['fitted_vs_real_shape_mm']['median']:.2f} mm")
+        print(
+            f"  right talus from the CT: scaled {info['scale_to_fitted_foot']:.3f} to the fitted foot, "
+            f"ICP rms {info['rms_mm']:.2f} mm, fitted vs real shape median {info['fitted_vs_real_shape_mm']['median']:.2f} mm"
+        )
     if side == "left":  # undo the mirror: a true left foot
         meshes = {k: (v * mirror, f[:, ::-1]) for k, (v, f) in meshes.items()}
     source = "CT atlas (BoneHub/vsd-feet-seg, CC BY-NC-SA 4.0) fitted to the X-rays"
     if use_ct:
         source += "; the talus is the real one, from a CT"
-    export_glb(meshes, OUT / f"{side}_foot.glb", {
-        "side": side, "frame": "glTF: x lateral (right foot) / medial (left foot), y up, -z toward the toes, meters",
-        "source": source,
-    }, colors)
+    export_glb(
+        meshes,
+        OUT / f"{side}_foot.glb",
+        {
+            "side": side,
+            "frame": "glTF: x lateral (right foot) / medial (left foot), y up, -z toward the toes, meters",
+            "source": source,
+        },
+        colors,
+    )
     (OUT / f"{side}_fractures.json").write_text(json.dumps({"side": side, "fractures": records}, indent=1))
 
 
@@ -132,8 +147,10 @@ def cmd_ct_talus(args) -> None:
     """Segment the right talus and its breaks from the CT, then re-export the right foot with it."""
     t0 = time.time()
     info = ct_talus.build(rebuild_fused=args.rebuild)
-    print(f"  talus {info['talus_volume_ml']} mL, {info['pieces']} pieces, {info['cut_lines']} cut lines, "
-          f"{info['red_fraction']:.1%} of the surface red ({time.time() - t0:.0f}s); wrote {ct_talus.OUT}")
+    print(
+        f"  talus {info['talus_volume_ml']} mL, {info['pieces']} pieces, {info['cut_lines']} cut lines, "
+        f"{info['red_fraction']:.1%} of the surface red ({time.time() - t0:.0f}s); wrote {ct_talus.OUT}"
+    )
     _export(load_fit("right"))
     print(f"  wrote {OUT / 'right_foot.glb'}")
 
@@ -150,13 +167,26 @@ def cmd_validate(args) -> None:
             st = fit.load_state(side)
             fit.fit_side(st, args.mode, views=[i for i in range(n_views) if i != held], log=lambda s: None)
             fitted_score = fit.register_view(st, held)
-            rows.append({"held_out": st.views[held].view.name, "landmark_model": round(base_score, 3),
-                         "image_fitted_model": round(fitted_score, 3)})
-            print(f"  {side} {st.views[held].view.name:30s} landmark-placed {base_score:.3f} -> fitted on other views {fitted_score:.3f} ({time.time() - t0:.0f}s)", flush=True)
+            rows.append(
+                {
+                    "held_out": st.views[held].view.name,
+                    "landmark_model": round(base_score, 3),
+                    "image_fitted_model": round(fitted_score, 3),
+                }
+            )
+            print(
+                f"  {side} {st.views[held].view.name:30s} landmark-placed {base_score:.3f} -> fitted on other views {fitted_score:.3f} ({time.time() - t0:.0f}s)",
+                flush=True,
+            )
         better = sum(r["image_fitted_model"] > r["landmark_model"] for r in rows)
-        summary = {"side": side, "mode": args.mode, "folds": rows, "improved": better,
-                   "mean_landmark_model": round(float(np.mean([r["landmark_model"] for r in rows])), 3),
-                   "mean_image_fitted_model": round(float(np.mean([r["image_fitted_model"] for r in rows])), 3)}
+        summary = {
+            "side": side,
+            "mode": args.mode,
+            "folds": rows,
+            "improved": better,
+            "mean_landmark_model": round(float(np.mean([r["landmark_model"] for r in rows])), 3),
+            "mean_image_fitted_model": round(float(np.mean([r["image_fitted_model"] for r in rows])), 3),
+        }
         (OUT / f"{side}_validation_{args.mode}.json").write_text(json.dumps(summary, indent=1))
         print(f"  {side}: the fitted model explained the unseen view better in {better} of {len(rows)} cases")
 

@@ -39,8 +39,25 @@ def test_model_shapes_and_prepare_range():
 def test_usable_marks_are_graded_and_moved_to_film_pixels():
     real = [{"name": "film", "factor": 6, "offset": (40, 10)}]
     catalog = {"points": [{"id": "calc_back", "views": ["foot-lateral"]}, {"id": "mt1_head", "views": ["foot-ap"]}]}
-    row = {"image": "film", "view": "foot-lateral", "landmark": "calc_back", "x": 50.0, "y": 30.0, "present": 0.9, "sigma_mm": 3.0}
-    rows = [row, {**row, "sigma_mm": 5.0}, {**row, "sigma_mm": 7.0}, {**row, "present": 0.2}, {**row, "landmark": "mt1_head"}]
+    row = {
+        "image": "film",
+        "view": "foot-lateral",
+        "landmark": "calc_back",
+        "x": 50.0,
+        "y": 30.0,
+        "present": 0.9,
+        "sigma_mm": 3.0,
+    }
+    rows = [
+        row,
+        {**row, "sigma_mm": 5.0},
+        {**row, "sigma_mm": 7.0},
+        {**row, "present": 0.2},
+        {**row, "landmark": "mt1_head"},
+    ]
     marks = T.usable_marks(rows, real, catalog, approx_mm=3.5, guess_mm=6.0)
-    assert [m["confidence"] for m in marks] == ["approx", "guess"]  # too wide, not in the picture and the wrong view are dropped
+    assert [m["confidence"] for m in marks] == [
+        "approx",
+        "guess",
+    ]  # too wide, not in the picture and the wrong view are dropped
     assert (marks[0]["x"], marks[0]["y"]) == (62.5, 122.5)  # the middle of a block of 6 film pixels

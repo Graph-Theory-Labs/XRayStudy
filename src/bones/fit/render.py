@@ -80,7 +80,9 @@ def _soft_volume(sdf: torch.Tensor, spacing: float) -> torch.Tensor:
     return torch.sigmoid(-sdf / spacing).sum()
 
 
-def load_bones(atlas: Path, device: str = DEVICE, n_modes: int = N_MODES, names: tuple[str, ...] = tuple(BONES)) -> dict[str, AtlasBone]:
+def load_bones(
+    atlas: Path, device: str = DEVICE, n_modes: int = N_MODES, names: tuple[str, ...] = tuple(BONES)
+) -> dict[str, AtlasBone]:
     out = {}
     for name in names:
         z = np.load(atlas / "bones" / f"{name}.npz")
@@ -97,9 +99,18 @@ def load_bones(atlas: Path, device: str = DEVICE, n_modes: int = N_MODES, names:
         corners = np.array([[i, j, k] for i in (0, 1) for j in (0, 1) for k in (0, 1)], np.float32) * ext + origin
         t = lambda a: torch.as_tensor(a, device=device)
         out[name] = AtlasBone(
-            name=name, is_leg=name in LEG_BONES, sdf_mean=t(sdf), modes=t(z["modes"][:n_modes].astype(np.float32)),
-            mode_std=t(z["mode_std"][:n_modes].astype(np.float32)), hu=t(hu)[None, None], origin=t(origin),
-            spacing=spacing, shape=shape, A=t(A), b=t(b), center=t(center.astype(np.float32)),
+            name=name,
+            is_leg=name in LEG_BONES,
+            sdf_mean=t(sdf),
+            modes=t(z["modes"][:n_modes].astype(np.float32)),
+            mode_std=t(z["mode_std"][:n_modes].astype(np.float32)),
+            hu=t(hu)[None, None],
+            origin=t(origin),
+            spacing=spacing,
+            shape=shape,
+            A=t(A),
+            b=t(b),
+            center=t(center.astype(np.float32)),
             corners=t((corners @ A.T + b).astype(np.float32)),
         )
     return out
@@ -113,14 +124,18 @@ def grid_norm(q: torch.Tensor, bone: AtlasBone) -> torch.Tensor:
     return norm.flip(-1)
 
 
-def bone_to_grid(points_body: torch.Tensor, bone: AtlasBone, scale: torch.Tensor, r_b: torch.Tensor, t_b: torch.Tensor) -> torch.Tensor:
+def bone_to_grid(
+    points_body: torch.Tensor, bone: AtlasBone, scale: torch.Tensor, r_b: torch.Tensor, t_b: torch.Tensor
+) -> torch.Tensor:
     """Inverse of body = R_b (s (A q + b) - s c) + s c + t_b: the bone turns about its own scaled center."""
     c = bone.center * scale
     local = (points_body - c - t_b) @ r_b + c  # R_b^T (x - c - t) + c
     return ((local / scale) - bone.b) @ bone.A  # A^T (. / s - b)
 
 
-def grid_to_body(q: torch.Tensor, bone: AtlasBone, scale: torch.Tensor, r_b: torch.Tensor, t_b: torch.Tensor) -> torch.Tensor:
+def grid_to_body(
+    q: torch.Tensor, bone: AtlasBone, scale: torch.Tensor, r_b: torch.Tensor, t_b: torch.Tensor
+) -> torch.Tensor:
     c = bone.center * scale
     x = (q @ bone.A.T + bone.b) * scale
     return (x - c) @ r_b.T + c + t_b

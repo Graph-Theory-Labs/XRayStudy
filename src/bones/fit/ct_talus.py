@@ -70,7 +70,7 @@ def fuse() -> tuple[np.ndarray, np.ndarray]:
         vc = corners @ inv[:3, :3].T + inv[:3, 3]
         lo = np.maximum(np.floor(vc.min(0)).astype(int) - 3, 0)
         hi = np.minimum(np.ceil(vc.max(0)).astype(int) + 4, v.shape)
-        sub = v[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]]
+        sub = v[lo[0] : hi[0], lo[1] : hi[1], lo[2] : hi[2]]
         pad = sub == -2048
         coeffs = ndi.spline_filter(np.where(pad, -1000, sub), order=3)
         top = (np.array(sub.shape) - 1)[:, None]
@@ -135,7 +135,11 @@ def _site_zone(shape: tuple[int, ...], origin: np.ndarray, sp: float, sites: lis
     zone = np.zeros(shape, bool)
     for s in sites:
         c, r = np.asarray(s["ras"]), s["radius_mm"]
-        d2 = ((axes[0] - c[0]) ** 2)[:, None, None] + ((axes[1] - c[1]) ** 2)[None, :, None] + ((axes[2] - c[2]) ** 2)[None, None, :]
+        d2 = (
+            ((axes[0] - c[0]) ** 2)[:, None, None]
+            + ((axes[1] - c[1]) ** 2)[None, :, None]
+            + ((axes[2] - c[2]) ** 2)[None, None, :]
+        )
         zone |= d2 <= r * r
     return zone
 
@@ -151,7 +155,9 @@ def _majority(mesh: trimesh.Trimesh, red: np.ndarray, rounds: int = 2) -> np.nda
     return red
 
 
-def fracture_mesh(v: np.ndarray, aff: np.ndarray, talus: np.ndarray, other: np.ndarray, sites: list[dict[str, Any]]) -> dict[str, Any]:
+def fracture_mesh(
+    v: np.ndarray, aff: np.ndarray, talus: np.ndarray, other: np.ndarray, sites: list[dict[str, Any]]
+) -> dict[str, Any]:
     sp = float(aff[0, 0])
     idx = np.argwhere(talus)
     lo, hi = idx.min(0) - 8, idx.max(0) + 9
@@ -212,12 +218,17 @@ def fracture_mesh(v: np.ndarray, aff: np.ndarray, talus: np.ndarray, other: np.n
     d, _ = cKDTree(pts).query(mesh.triangles_center, distance_upper_bound=0.6)
     red = _majority(mesh, np.isfinite(d) | (piece > 0))
     return {
-        "verts": np.asarray(mesh.vertices), "faces": np.asarray(mesh.faces), "red": red,
+        "verts": np.asarray(mesh.vertices),
+        "faces": np.asarray(mesh.faces),
+        "red": red,
         "info": {
-            "pieces": len(kept), "piece_volumes_mm3": [round(abs(p.volume), 1) for p in kept[1:] if p.is_watertight],
+            "pieces": len(kept),
+            "piece_volumes_mm3": [round(abs(p.volume), 1) for p in kept[1:] if p.is_watertight],
             "main_body_tunnels": int((2 - kept[0].euler_number) // 2),
-            "open_gap_mm3": round(float(gap.sum()) * sp**3, 1), "cut_lines": int(keep.sum()),
-            "cut_line_mm3": round(float(crack.sum()) * sp**3, 1), "red_fraction": round(float(red.mean()), 3),
+            "open_gap_mm3": round(float(gap.sum()) * sp**3, 1),
+            "cut_lines": int(keep.sum()),
+            "cut_line_mm3": round(float(crack.sum()) * sp**3, 1),
+            "red_fraction": round(float(red.mean()), 3),
         },
     }
 
@@ -253,14 +264,21 @@ def align(ct_verts: np.ndarray, ct_faces: np.ndarray, red: np.ndarray, fit_verts
     to_fit = d
     to_ct, _ = cKDTree(placed[white]).query(fit_verts)
     return {
-        "s": s, "R": R, "t": t,
+        "s": s,
+        "R": R,
+        "t": t,
         "stats": {
             "scale_to_fitted_foot": round(s, 3),
             "rms_mm": round(rms, 2),
-            "true_size": {"rms_mm": round(float(np.sqrt((dr**2).mean())), 2), "median_mm": round(float(np.median(dr)), 2),
-                          "p95_mm": round(float(np.percentile(dr, 95)), 2)},
-            "fitted_vs_real_shape_mm": {"median": round(float(np.median(np.r_[to_fit, to_ct])), 2),
-                                        "p95": round(float(np.percentile(np.r_[to_fit, to_ct], 95)), 2)},
+            "true_size": {
+                "rms_mm": round(float(np.sqrt((dr**2).mean())), 2),
+                "median_mm": round(float(np.median(dr)), 2),
+                "p95_mm": round(float(np.percentile(dr, 95)), 2),
+            },
+            "fitted_vs_real_shape_mm": {
+                "median": round(float(np.median(np.r_[to_fit, to_ct])), 2),
+                "p95": round(float(np.percentile(np.r_[to_fit, to_ct], 95)), 2),
+            },
         },
     }
 
@@ -290,7 +308,10 @@ def record(placed: np.ndarray, red_v: np.ndarray, info: dict[str, Any]) -> dict[
     """The app's entry for the talus, with positions and lengths in the foot frame (mm) for the caller to convert."""
     cfg = config()
     return {
-        "id": "right_talus", "side": "right", "bone": "talus", "source": "ct",
+        "id": "right_talus",
+        "side": "right",
+        "bone": "talus",
+        "source": "ct",
         "label": cfg["label"],
         **({"confidence": cfg["confidence"]} if cfg.get("confidence") else {}),
         "part_of_bone": cfg["where"] + ": " + "; ".join(s["text"] for s in info["build"]["sites"]) + ".",
