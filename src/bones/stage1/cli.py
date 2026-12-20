@@ -106,7 +106,7 @@ def process(scans: Path, out: Path) -> dict[str, Any]:
             "header_tag_matches_exam": tag in ("", "U") or tag == expected,
         }
         if not laterality["header_tag_matches_exam"]:
-            laterality["note"] = "The header's side tag contradicts the exam name and marker, so it's ignored."
+            laterality["note"] = "The header's side tag contradicts the exam name, so it's ignored."
 
         # Everything below is in canonical (mirrored-if-left) coordinates.
         corners = canonical.points(fld.corners_px, mirrored, wid)

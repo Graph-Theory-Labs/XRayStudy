@@ -49,6 +49,9 @@ offset between the detector and a mark can mean that either one is wrong.
   about 30%.
 - **There is no tool for placing landmarks by hand.** The app shows marks but can't edit them. Use `bones-detect annotate`, or
   write `data/stage2/annotations.json` in the [documented format](docs/pipeline.md#stage-2-landmarks).
+- **The detector works at 0.9 mm per pixel and shrinks films by a whole number.** If a film's pixel size doesn't divide into that
+  evenly, the detector sees the foot slightly off size: 5% too small on the ten other people's films. Positions are mapped back
+  correctly.
 - **The detector doesn't place shaft lines or sesamoids.** Stage 3 runs without them.
 - **Only two kinds of fracture can be carved into the model:** a break at the base of the 5th metatarsal and a small break in
   the neck of the talus. Both have to be traced by hand.
