@@ -1,7 +1,7 @@
-"""Landmark template measured from the CT feet, replacing the hand-made one.
+"""Landmark template measured from the CT feet, for the atlas fit.
 
 Averages each catalog landmark over the 60 feet (left feet mirrored), in the same frames and
-format as catalog/foot_template.json, and adds the spread between people. The sesamoids aren't
+format as the hand-made catalog/foot_template.json, and adds the spread between people. The sesamoids aren't
 labeled in the CT data, so they're placed relative to the 1st metatarsal head using the offsets
 from the hand-made template.
 """
@@ -51,8 +51,8 @@ def build_template(feet_dir: Path, hand_template: dict[str, Any]) -> dict[str, A
         "per axis. Sesamoids are not in the CT labels: they are placed from the 1st metatarsal head using "
         "the hand-made template's offsets.",
         "frame": "x lateral, y anterior, z superior; origin at the top of the talar dome; leg landmarks in the "
-        "leg frame (tibia axis up), foot landmarks in the foot frame (plantar plane flat), which coincide "
-        "with the ankle at 90 degrees",
+        "leg frame (z normal to the tibia's ankle joint surface), foot landmarks in the foot frame (plantar plane "
+        "flat), which coincide with the ankle at 90 degrees",
         "units": "mm",
         "source_feet": len(feet),
         "ankle_center": np.round(ankle, 2).tolist(),

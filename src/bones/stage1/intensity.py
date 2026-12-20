@@ -7,13 +7,11 @@ scaling (the S value) cancels out.
 
 What doesn't cancel is Fujifilm's contrast curve and edge enhancement, which aren't
 documented. This module assumes a straight-line curve with one shared scale for every
-image. That makes the result a starting point, not a measurement: the 3D fit later
-learns each image's real curve.
+image, so the values are approximate. The 3D fit compares images by normalized
+cross-correlation, which ignores each image's overall gain and offset.
 
 The scale assumes the stored range spans 2 decades of exposure (a typical Fujifilm
-latitude), divided by the recorded contrast amount GA. A per-image latitude read from
-private field (0025,1012) was tested and rejected: it made views of the same exam less
-consistent, not more (see ``consistency_check``).
+latitude), divided by the recorded contrast amount GA.
 """
 
 from __future__ import annotations
@@ -49,41 +47,9 @@ def to_attenuation(
             "contrast curve is a straight line with slope GA",
             "edge enhancement ignored",
         ],
-        "confidence": "low: a starting point for the 3D fit, which learns each image's real curve",
+        "confidence": "low: the scale and the straight line are assumptions",
         "scale_uncertainty_fraction": 0.3,
         "anatomy_median": float(np.nanmedian(inside)),
         "anatomy_p99": float(np.nanpercentile(inside, 99)),
     }
     return attn, info
-
-
-def consistency_check(per_image: list[dict[str, Any]]) -> dict[str, Any]:
-    """Compare views of the same exam: total attenuation over the anatomy should roughly match.
-
-    For an object fully inside the field, summing a projection's line integrals over the
-    detector gives the object's total attenuation, whatever the angle. Here the leg is cut
-    off at different heights in different views, so agreement can only be rough. Each entry
-    needs ``exam``, ``integral_shared`` and ``integral_latitude`` (sums over the anatomy, in
-    nepers x mm^2 at the detector).
-    """
-    exams: dict[str, list[tuple[float, float]]] = {}
-    for item in per_image:
-        exams.setdefault(item["exam"], []).append((item["integral_shared"], item["integral_latitude"]))
-    out: dict[str, Any] = {}
-    better_shared = 0
-    for exam, vals in exams.items():
-        v = np.array(vals)
-        cv = v.std(axis=0) / v.mean(axis=0)
-        out[exam] = {
-            "spread_shared_scale_percent": round(float(cv[0]) * 100, 1),
-            "spread_latitude_candidate_percent": round(float(cv[1]) * 100, 1),
-        }
-        better_shared += int(cv[0] <= cv[1])
-    out["summary"] = (
-        f"The shared scale gave the tighter spread in {better_shared} of {len(exams)} exams, "
-        "so the per-image latitude candidate isn't used."
-        if better_shared * 2 > len(exams)
-        else f"The latitude candidate gave the tighter spread in {len(exams) - better_shared} of "
-        f"{len(exams)} exams; consider switching to it."
-    )
-    return out

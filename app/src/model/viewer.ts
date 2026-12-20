@@ -1,17 +1,14 @@
 /**
  * Imperative three.js viewer for the foot model, rendered with WebGPU (WebGL 2 fallback).
- *
- * Model space is glTF: x lateral, y up, -z toward the toes, meters. Landmarks from the
- * pipeline (x lateral, y anterior, z up, mm) are converted with toGltf().
+ * Model space is glTF: x lateral, y up, -z toward the toes, meters.
  */
 import * as THREE from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import type { Vec3 } from '../lib/types'
 
-export type Vec3 = [number, number, number]
-
-export interface ViewerEvents {
-  onHover: (hit: { kind: 'bone' | 'landmark' | 'fracture'; name: string } | null) => void
+interface ViewerEvents {
+  onHover: (hit: { kind: 'bone' | 'fracture'; name: string } | null) => void
   /** A bone key, "fracture:<id>", or null. */
   onSelect: (target: string | null) => void
 }
@@ -31,7 +28,6 @@ const COLORS = {
   leg: 0xd6ba96,
   hover: 0x8fc4ff,
   selected: 0x4da3ff,
-  landmark: 0xff5a50,
   fracture: 0xff3b30,
 }
 const LEG = new Set(['tibia', 'fibula'])
@@ -55,17 +51,12 @@ function withBreakAlpha(geometry: THREE.BufferGeometry): boolean {
   return true
 }
 
-export function toGltf([x, y, z]: Vec3): THREE.Vector3 {
-  return new THREE.Vector3(x, z, -y).multiplyScalar(0.001)
-}
-
 export class FootViewer {
   readonly renderer: THREE.WebGPURenderer
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(32, 1, 0.005, 5)
   readonly root = new THREE.Group()
   readonly bones = new Map<string, THREE.Mesh>()
-  private landmarkGroup = new THREE.Group()
   private fractureGroup = new THREE.Group()
   private controls: OrbitControls
   private raycaster = new THREE.Raycaster()
@@ -94,7 +85,7 @@ export class FootViewer {
     const rim = new THREE.DirectionalLight(0xb8c8ff, 0.9)
     rim.position.set(-0.6, 0.2, -0.7)
     this.scene.add(key, rim)
-    this.root.add(this.landmarkGroup, this.fractureGroup)
+    this.root.add(this.fractureGroup)
     this.scene.add(this.root)
     // Drag turns the view; right-drag, shift-drag or two fingers pan; scroll or pinch zooms toward the
     // pointer, so zooming in on a spot also moves the turning point toward it. Double-click (or
@@ -129,19 +120,19 @@ export class FootViewer {
   }
 
   /** Remove the current model (keeps the camera where it is). */
-  clear(): void {
+  private clear(): void {
     for (const mesh of this.bones.values()) {
       mesh.geometry.dispose()
       ;(mesh.material as THREE.Material).dispose()
     }
     this.bones.clear()
     for (const child of [...this.root.children]) {
-      if (child !== this.landmarkGroup && child !== this.fractureGroup) this.root.remove(child)
+      if (child !== this.fractureGroup) this.root.remove(child)
     }
     this.hovered = null
   }
 
-  async load(url: string, keepView = false): Promise<string[]> {
+  async load(url: string): Promise<void> {
     const gltf = await new GLTFLoader().loadAsync(url)
     this.clear()
     gltf.scene.traverse((obj) => {
@@ -162,13 +153,12 @@ export class FootViewer {
       this.bones.set(name, mesh)
     })
     this.root.add(gltf.scene)
-    if (!keepView || !this.home) this.frame()
+    this.frame()
     this.recolor()
-    return [...this.bones.keys()]
   }
 
   /** Place the camera to see the whole model from the front-outer side, and remember it. */
-  frame(): void {
+  private frame(): void {
     const box = new THREE.Box3().setFromObject(this.root)
     const center = box.getCenter(new THREE.Vector3())
     const size = box.getSize(new THREE.Vector3()).length()
@@ -177,7 +167,7 @@ export class FootViewer {
     this.resetView()
   }
 
-  /** Turn the camera toward a point and move in to ``distance`` meters from it. */
+  /** Turn the camera toward a point and move in to `distance` meters from it. */
   focusOn(center: Vec3, distance = 0.11, sideOnTo?: Vec3, viewFrom?: Vec3): void {
     const target = new THREE.Vector3(...center).applyMatrix4(this.root.matrixWorld)
     // Look from outside the foot: from the model's center out through the point, tilted up a little.
@@ -204,7 +194,7 @@ export class FootViewer {
    * Make a point (world space) the turning point: slide the view across, without turning or zooming,
    * until the point is in the middle, so the camera then turns around it.
    */
-  turnAround(point: THREE.Vector3): void {
+  private turnAround(point: THREE.Vector3): void {
     this.glide = { delta: point.clone().sub(this.controls.target), done: new THREE.Vector3(), t0: performance.now() }
   }
 
@@ -226,30 +216,6 @@ export class FootViewer {
   setVisible(name: string, visible: boolean): void {
     const m = this.bones.get(name)
     if (m) m.visible = visible
-  }
-
-  /** Mirror left-right so the model shows a left foot. */
-  setMirrored(left: boolean): void {
-    this.root.scale.x = left ? -1 : 1
-  }
-
-  setLandmarks(points: Record<string, Vec3> | null, labels: Record<string, string> = {}): void {
-    for (const child of [...this.landmarkGroup.children]) {
-      this.landmarkGroup.remove(child)
-      const m = child as THREE.Mesh
-      m.geometry.dispose()
-      ;(m.material as THREE.Material).dispose()
-    }
-    if (!points) return
-    const geom = new THREE.SphereGeometry(0.0022, 16, 12)
-    for (const [id, p] of Object.entries(points)) {
-      const mat = new THREE.MeshBasicMaterial({ color: COLORS.landmark, depthTest: false, transparent: true, opacity: 0.9 })
-      const s = new THREE.Mesh(geom, mat)
-      s.position.copy(toGltf(p))
-      s.renderOrder = 10
-      s.userData = { kind: 'landmark', name: labels[id] ?? id }
-      this.landmarkGroup.add(s)
-    }
   }
 
   setFractures(markers: FractureMarker[] | null): void {
@@ -329,15 +295,13 @@ export class FootViewer {
     return this.pickHit(e)?.object ?? null
   }
 
-  /** What's under the pointer, and where: a fracture marker first, then a landmark, then a bone. */
+  /** What's under the pointer, and where: a fracture marker first, then a bone. */
   private pickHit(e: { clientX: number; clientY: number }): THREE.Intersection | null {
     const rect = this.canvas.getBoundingClientRect()
     this.pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1)
     this.raycaster.setFromCamera(this.pointer, this.camera)
     const fractures = this.raycaster.intersectObjects(this.fractureGroup.children, true)
     if (fractures.length) return fractures[0]
-    const marks = this.raycaster.intersectObjects(this.landmarkGroup.children.filter((c) => c.visible), false)
-    if (marks.length) return marks[0]
     const visible = [...this.bones.values()].filter((m) => m.visible)
     const hits = this.raycaster.intersectObjects(visible, false)
     return hits.length ? hits[0] : null

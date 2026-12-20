@@ -18,7 +18,7 @@ from bones.detect.model import PIXEL_MM
 from bones.detect.train import load_model, load_synth, predict, read_labels
 
 
-def errors(model, ids: list[str], data: dict, device: str) -> np.ndarray:
+def errors(model, data: dict, device: str) -> np.ndarray:
     """(films, landmarks) error in mm, NaN where the landmark isn't in the picture."""
     va = data["val"].nonzero()[:, 0]
     out = []
@@ -50,7 +50,7 @@ def main() -> None:
         for m in args.models:
             model, ids = load_model(m, device)
             data = load_synth(recs, ids)
-            e = errors(model, ids, data, device)
+            e = errors(model, data, device)
             dome = ids.index("talus_dome_top")
             rest = np.delete(e, dome, axis=1)
             row = {"model": str(m), "films": str(s), "all": summary(e), "without_talus_dome_top": summary(rest),

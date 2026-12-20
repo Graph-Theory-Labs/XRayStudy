@@ -20,23 +20,24 @@ export interface HoverInfo {
 interface Props {
   image: RawImage
   info: ImageInfo
-  marks: ImageMarks | undefined
-  catalog: Catalog
-  selected: Target | null
   windowRange: [number, number]
-  dimUnusable: boolean
+  dimUnusable?: boolean
   fitToken: number
+  /** Landmarks are drawn when both the marks and the catalog are given. */
+  marks?: ImageMarks
+  catalog?: Catalog
+  selected?: Target | null
+  onSelectMark?: (id: string) => void
   /** Fractures drawn on this X-ray (in red), the selected one emphasized. */
-  fractures: FractureOnImage[]
-  showFractures: boolean
-  selectedFractureId: string | null
-  focus: FocusRequest | null
-  onSelectMark: (id: string) => void
-  onSelectFracture: (id: string) => void
-  onHover: (h: HoverInfo | null) => void
+  fractures?: FractureOnImage[]
+  showFractures?: boolean
+  selectedFractureId?: string | null
+  onSelectFracture?: (id: string) => void
+  focus?: FocusRequest | null
+  onHover?: (h: HoverInfo | null) => void
   /**
-   * Optional: paints over the X-ray, under the marks, in the current zoom and pan. Image pixel x spans
-   * screen [tx + x*s, tx + (x+1)*s). Used by the Visual Verification tab; the Landmarks tab passes none.
+   * Paints over the X-ray, under the marks, in the current zoom and pan. Image pixel x spans screen
+   * [tx + x*s, tx + (x+1)*s).
    */
   underlay?: (ctx: CanvasRenderingContext2D, view: { s: number; tx: number; ty: number }) => void
 }
@@ -118,7 +119,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string
   return lines
 }
 
-/** Shows one X-ray with its landmarks. View only: zoom, pan and select, no editing. */
+/** One X-ray with its landmarks and fractures, to zoom, pan and select. */
 export function ImageCanvas(props: Props) {
   const { image, info, marks, catalog, selected, windowRange, dimUnusable, fitToken } = props
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -170,14 +171,6 @@ export function ImageCanvas(props: Props) {
       ctx.restore()
     }
 
-    const groups = p.catalog.rigid_groups
-    const byId = new Map<string, { group: string; name: string }>()
-    for (const t of [...p.catalog.points, ...p.catalog.lines]) byId.set(t.id, t)
-    const sigmaPx = (c: keyof Catalog['confidence_levels']) => p.catalog.confidence_levels[c].sigma_mm / p.info.spacingMm
-    const selId = p.selected?.id
-    const hoverId = hoverIdRef.current
-    const showNames = s >= 0.45
-
     const label = (text: string, x: number, y: number, color: string) => {
       ctx.font = '600 12px system-ui, sans-serif'
       ctx.lineWidth = 3
@@ -191,7 +184,7 @@ export function ImageCanvas(props: Props) {
     const drawFractures = () => {
       const boxes: Box[] = []
       labelBoxesRef.current = boxes
-      if (!p.showFractures) return
+      if (!p.showFractures || !p.fractures) return
       const stroke = (width: number, dash: number[]) => {
         ctx.setLineDash(dash)
         ctx.lineWidth = width + 2.5
@@ -297,8 +290,15 @@ export function ImageCanvas(props: Props) {
       }
     }
 
-    const m = p.marks
-    if (!m) return drawFractures()
+    const { marks: m, catalog: cat } = p
+    if (!m || !cat) return drawFractures()
+    const groups = cat.rigid_groups
+    const byId = new Map<string, { group: string; name: string }>()
+    for (const t of [...cat.points, ...cat.lines]) byId.set(t.id, t)
+    const sigmaPx = (c: keyof Catalog['confidence_levels']) => cat.confidence_levels[c].sigma_mm / p.info.spacingMm
+    const selId = p.selected?.id
+    const hoverId = hoverIdRef.current
+    const showNames = s >= 0.45
     for (const [id, pt] of Object.entries(m.points)) {
       const def = byId.get(id)
       const color = def ? groups[def.group]?.color ?? '#fff' : '#fff'
@@ -307,7 +307,7 @@ export function ImageCanvas(props: Props) {
       const isSel = id === selId
       ctx.strokeStyle = color
       ctx.lineWidth = isSel ? 3 : 1.5
-      // Ten dashes whatever the ring's size: a small ring with four, around the cross, reads as a swastika.
+      // Fixed dash count, so small rings stay readable.
       const dash = (Math.PI * 2 * r) / 10
       ctx.setLineDash(pt.confidence === 'sure' ? [] : pt.confidence === 'approx' ? [dash * 0.6, dash * 0.4] : [dash * 0.35, dash * 0.65])
       ctx.beginPath()
@@ -555,7 +555,7 @@ export function ImageCanvas(props: Props) {
   /** The fracture whose label or ring is under the screen position, if any. */
   const hitFracture = (sx: number, sy: number, radius: number): string | null => {
     const p = propsRef.current
-    if (!p.showFractures) return null
+    if (!p.showFractures || !p.fractures) return null
     const box = labelBoxesRef.current.find((b) => sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h)
     if (box) return box.id
     let best: { id: string; d: number } | null = null
@@ -661,8 +661,8 @@ export function ImageCanvas(props: Props) {
     const yi = Math.round(iy)
     if (xi >= 0 && yi >= 0 && xi < image.width && yi < image.height) {
       const k = yi * image.width + xi
-      props.onHover({ x: ix, y: iy, value: image.pixels[k], label: image.labels[k] })
-    } else props.onHover({ x: ix, y: iy, value: null, label: null })
+      props.onHover?.({ x: ix, y: iy, value: image.pixels[k], label: image.labels[k] })
+    } else props.onHover?.({ x: ix, y: iy, value: null, label: null })
   }
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -693,8 +693,8 @@ export function ImageCanvas(props: Props) {
     pressRef.current = null
     if (!press) return
     if (!press.moved) {
-      if (press.hitId) props.onSelectMark(press.hitId)
-      else if (press.fractureId) props.onSelectFracture(press.fractureId)
+      if (press.hitId) props.onSelectMark?.(press.hitId)
+      else if (press.fractureId) props.onSelectFracture?.(press.fractureId)
       if (press.touch) {
         const last = lastTapRef.current
         const now = e.timeStamp
@@ -721,7 +721,7 @@ export function ImageCanvas(props: Props) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
-        onPointerLeave={() => props.onHover(null)}
+        onPointerLeave={() => props.onHover?.(null)}
         onContextMenu={(e) => e.preventDefault()}
       />
     </div>

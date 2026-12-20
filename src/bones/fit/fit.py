@@ -3,33 +3,35 @@
 1. Landmark placement: the atlas is scaled to the foot's size (from stage 3) and each bone is
    shifted (and, with 3+ landmarks, turned) toward the stage 3 landmark estimates. Bones without
    landmarks follow their neighbors.
-2. Image refinement: bone shapes (first 5 modes), bone positions, the cameras and the foot's
-   pose in each shot are adjusted so simulated X-rays match the real ones. The foot's overall
-   size is not: a bigger foot further from the detector casts the same shadow, so the images
-   can't tell size from magnification. Size stays at the stage 3 value and each view gets a
-   free distance along its beam (``cam_depth``) to take up the magnification instead. Images are compared
-   after high-pass filtering (bone edges), by normalized cross-correlation, inside the area the
-   modeled bones cover, away from the skin outline and the upper leg (which the atlas lacks).
-   Toes are left out: they curl differently in every shot.
+2. Image refinement: bone shapes (first 5 modes), the cameras and the foot's pose in each shot are
+   adjusted so simulated X-rays match the real ones. ``MODES`` lists what else may move. Size
+   normally stays at the stage 3 value, because a bigger foot closer to the detector casts the same
+   shadow as a smaller one further away; a free distance along each view's beam (``cam_depth``)
+   takes up the magnification instead. Images are compared after high-pass filtering (bone edges),
+   by normalized cross-correlation, inside the area the modeled bones cover, away from the skin
+   outline and the upper leg (which the atlas lacks). Toes are left out: they curl differently in
+   every shot.
 """
 
 from __future__ import annotations
 
 import math
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import torch
 import torch.nn.functional as F
+from PIL import Image
+from scipy.spatial.transform import Rotation
+from skimage.measure import marching_cubes
 
+from bones.align import rigid
 from bones.atlas.feet import BONES
-from bones.fit.render import AtlasBone, axis_angle, render_view
-from bones.fit.scene import LANDMARK_BONE, TOES, Side, View
+from bones.fit.render import DEVICE, AtlasBone, axis_angle, grid_to_body, load_bones, render_view
+from bones.fit.scene import LANDMARK_BONE, TOES, Side, View, load_side
 
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 FIT_BONES = tuple(b for b in BONES if b not in TOES)
 LEG_LIMIT_MM = 45.0
 
@@ -61,12 +63,7 @@ def landmark_placement(side: Side, bones: dict[str, AtlasBone]) -> dict[str, tup
         rv = np.zeros(3)
         if n >= 3:
             a_, b_ = src - c, dst - c
-            u, _, vt = np.linalg.svd((a_ - a_.mean(0)).T @ (b_ - b_.mean(0)))
-            d = np.diag([1, 1, np.sign(np.linalg.det(vt.T @ u.T))])
-            r = vt.T @ d @ u.T
-            from scipy.spatial.transform import Rotation
-
-            rv = Rotation.from_matrix(r).as_rotvec() * (n / (n + 3))
+            rv = Rotation.from_matrix(rigid(a_, b_)[0]).as_rotvec() * (n / (n + 3))
             r = Rotation.from_rotvec(rv).as_matrix()
             t = (b_.mean(0) - a_.mean(0) @ r.T) * (n / (n + 1))
         else:
@@ -131,7 +128,11 @@ class FitState:
     views: list[ViewTensors]
     params: dict[str, torch.Tensor]
     init: dict[str, torch.Tensor]
-    history: list[dict[str, Any]] = field(default_factory=list)
+
+
+def load_state(side: str, root: Path = Path(".")) -> FitState:
+    """One side of the films under ``root``, with the atlas placed on its landmarks and not yet fitted to the images."""
+    return build_state(load_side(side, 2.0, root), load_bones(Path("data/atlas")))
 
 
 def build_state(side: Side, bones: dict[str, AtlasBone]) -> FitState:
@@ -163,7 +164,7 @@ def build_state(side: Side, bones: dict[str, AtlasBone]) -> FitState:
     return st
 
 
-def _view_pose(st: FitState, i: int) -> tuple[torch.Tensor, ...]:
+def view_pose(st: FitState, i: int) -> tuple[torch.Tensor, ...]:
     v = st.views[i].view
     p = st.params
     r0 = torch.tensor(v.r_cam_leg, dtype=torch.float32, device=DEVICE)
@@ -177,7 +178,7 @@ def _view_pose(st: FitState, i: int) -> tuple[torch.Tensor, ...]:
 
 def _z_range(st: FitState, i: int) -> tuple[float, float]:
     with torch.no_grad():
-        r_cam, t_cam, r_phi, a, tau = _view_pose(st, i)
+        r_cam, t_cam, r_phi, a, tau = view_pose(st, i)
         s = torch.exp(st.params["log_scale"])
         zs = []
         for n, b in st.bones.items():
@@ -190,7 +191,7 @@ def _z_range(st: FitState, i: int) -> tuple[float, float]:
 
 
 def render(st: FitState, i: int, names: tuple[str, ...], edge_mm: float, dz: float) -> tuple[torch.Tensor, torch.Tensor]:
-    r_cam, t_cam, r_phi, a, tau = _view_pose(st, i)
+    r_cam, t_cam, r_phi, a, tau = view_pose(st, i)
     p = st.params
     vt = st.views[i]
     sub = {n: st.bones[n] for n in names}
@@ -291,10 +292,8 @@ def optimize(st: FitState, iters: int, sc: Scale, views: list[int] | None = None
         pl = prior_loss(st)
         pl.backward()
         opt.step()
-        rec = {"iter": it, "mean_ncc": float(np.mean(scores)), "prior": float(pl), "per_view": scores}
-        st.history.append(rec)
         if it % 10 == 0 or it == iters - 1:
-            log(f"    iter {it:3d}  mean correlation {rec['mean_ncc']:.4f}  prior {rec['prior']:.2f}  ({time.time() - t0:.0f}s)")
+            log(f"    iter {it:3d}  mean correlation {np.mean(scores):.4f}  prior {float(pl.detach()):.2f}  ({time.time() - t0:.0f}s)")
 
 
 def scores(st: FitState, sc: Scale = FINE, views: list[int] | None = None) -> list[float]:
@@ -305,8 +304,6 @@ def scores(st: FitState, sc: Scale = FINE, views: list[int] | None = None) -> li
 
 def overlay_png(st: FitState, i: int, path: Path, sc: Scale = FINE) -> None:
     """Real (left), simulated (middle) and both (right: red real, green simulated) bone edges."""
-    from PIL import Image
-
     with torch.no_grad():
         _, info = view_score(st, i, sc)
 
@@ -338,7 +335,8 @@ MODES = {
 }
 
 
-def fit_side(st: FitState, iters: tuple[int, ...] = (40, 40, 40), views: list[int] | None = None, log=print, mode: str = "full") -> None:
+def fit_side(st: FitState, mode: str, iters: tuple[int, ...] = (40, 40, 40), views: list[int] | None = None, log=print) -> None:
+    """Run the coarse-to-fine schedule on what ``MODES[mode]`` lets move."""
     for sc, n in zip(SCHEDULE, iters):
         log(f"  scale: high-pass {sc.hp_mm:g} mm, smooth {sc.smooth_mm:g} mm, {n} iterations")
         optimize(st, n, sc, views=views, log=log, train=MODES[mode])
@@ -354,10 +352,6 @@ def register_view(st: FitState, i: int, iters: tuple[int, ...] = (25, 25, 25), l
 
 def bone_meshes(st: FitState, step: int = 2) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """Fitted bone surfaces in the body frame (mm; left sides still mirrored as right feet)."""
-    from skimage.measure import marching_cubes
-
-    from bones.fit.render import grid_to_body
-
     out = {}
     with torch.no_grad():
         s = torch.exp(st.params["log_scale"])

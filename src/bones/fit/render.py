@@ -24,7 +24,8 @@ import torch.nn.functional as F
 
 from bones.atlas.feet import BONES, LEG_BONES
 
-MU_WATER_PER_MM = 0.02  # effective, ~60 keV; the fit's per-view gain absorbs the true value
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+MU_WATER_PER_MM = 0.02  # effective, ~60 keV; the fit's image comparison ignores overall gain, so it needn't be exact
 N_MODES = 5
 
 
@@ -53,27 +54,24 @@ class AtlasBone:
     b: torch.Tensor
     center: torch.Tensor  # bone center in body coordinates (mean placement)
     corners: torch.Tensor  # (8, 3) grid corners in body coordinates (mean placement)
-    keep_volume: bool = True  # shape modes change shape only, not size
 
     def sdf(self, coeffs: torch.Tensor | None) -> torch.Tensor:
         """Signed distance grid for these mode coefficients (standard deviations).
 
         The atlas modes carry size as well as shape, and the films can't tell a bigger bone from
-        a closer one, so with ``keep_volume`` the surface is moved in or out by one constant
-        distance until the bone encloses the mean shape's volume again. Size then comes only
-        from the overall scale.
+        a closer one, so the surface is moved in or out by one constant distance until the bone
+        encloses the mean shape's volume again. Size then comes only from the overall scale.
         """
         s = self.sdf_mean
         if coeffs is None:
             return s
         k = coeffs.shape[0]
         s = s + torch.tensordot(coeffs * self.mode_std[:k], self.modes[:k], dims=1)
-        if self.keep_volume:
-            target = _soft_volume(self.sdf_mean, self.spacing)
-            for _ in range(3):  # Newton: volume changes by (surface area x shift)
-                inside = torch.sigmoid(-s / self.spacing)
-                area = (inside * (1 - inside)).sum().clamp_min(1.0)  # in cells: d(volume) / d(shift / spacing)
-                s = s + (inside.sum() - target) / area * self.spacing
+        target = _soft_volume(self.sdf_mean, self.spacing)
+        for _ in range(3):  # Newton: volume changes by (surface area x shift)
+            inside = torch.sigmoid(-s / self.spacing)
+            area = (inside * (1 - inside)).sum().clamp_min(1.0)  # in cells: d(volume) / d(shift / spacing)
+            s = s + (inside.sum() - target) / area * self.spacing
         return s
 
 
@@ -82,7 +80,7 @@ def _soft_volume(sdf: torch.Tensor, spacing: float) -> torch.Tensor:
     return torch.sigmoid(-sdf / spacing).sum()
 
 
-def load_bones(atlas: Path, device: str = "cuda", n_modes: int = N_MODES, names: tuple[str, ...] = tuple(BONES)) -> dict[str, AtlasBone]:
+def load_bones(atlas: Path, device: str = DEVICE, n_modes: int = N_MODES, names: tuple[str, ...] = tuple(BONES)) -> dict[str, AtlasBone]:
     out = {}
     for name in names:
         z = np.load(atlas / "bones" / f"{name}.npz")
@@ -107,7 +105,7 @@ def load_bones(atlas: Path, device: str = "cuda", n_modes: int = N_MODES, names:
     return out
 
 
-def _grid_norm(q: torch.Tensor, bone: AtlasBone) -> torch.Tensor:
+def grid_norm(q: torch.Tensor, bone: AtlasBone) -> torch.Tensor:
     """Grid coordinates (mm) -> grid_sample's normalized (z, y, x) order for an (X, Y, Z) volume."""
     idx = (q - bone.origin) / bone.spacing
     n = torch.tensor(bone.shape, device=q.device, dtype=q.dtype) - 1
@@ -175,7 +173,7 @@ def render_view(
             if sel.numel() == 0:
                 continue
             q = bone_to_grid(body[sel], bone, scale, bone_rot[name], bone_trans[name])
-            grid = _grid_norm(q, bone)[None, :, None, None, :]
+            grid = grid_norm(q, bone)[None, :, None, None, :]
             sd = F.grid_sample(sdfs[name][None, None], grid, align_corners=True, padding_mode="border").reshape(-1)
             hu = F.grid_sample(bone.hu, grid, align_corners=True, padding_mode="border").reshape(-1)
             occ = torch.sigmoid(-sd * scale / edge_mm)

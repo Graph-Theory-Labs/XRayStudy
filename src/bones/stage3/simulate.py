@@ -22,7 +22,7 @@ DROPOUT = 0.15
 EDGE_MARGIN_MM = 10.0
 GROUP_JITTER_MM = {"hallux": 3.0, "sesamoids": 2.0}  # others 1.0
 VIEW_SAMPLERS = {
-    # view key: (angle range or mean/sd, tilt mean/sd)
+    # view key: a random (angle, tilt) in degrees
     "foot-ap": lambda r: (r.normal(0, 5), r.uniform(0, 12)),
     "foot-oblique": lambda r: (r.uniform(25, 45), r.normal(3, 4)),
     "foot-lateral": lambda r: (-90 + r.normal(0, 7), r.normal(0, 5)),

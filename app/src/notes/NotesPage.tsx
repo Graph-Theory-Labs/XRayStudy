@@ -1,34 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { apiUrl } from '../lib/api'
-import { type FitReport, getJson, type Side, SIDES, type Validation } from '../model/fitData'
+import { getJson } from '../lib/api'
+import type { Side } from '../lib/types'
+import type { FitReport, Validation } from '../model/fitData'
 
 /**
- * The "How it works" tab: one diagram of how the X-rays became the 3D model.
- *
- * Main flow: X-rays → normalize → landmarks → viewing angles → fit → model with fractures.
- * The CT bone atlas joins at the fit, and the fracture branch (marked by eye on the normalized
- * X-rays) joins at the end. On a computer the two side inputs sit in lanes beside the main flow;
- * on a phone each is joined onto the step it feeds (see .flow in styles.css).
+ * The "How it works" tab: a diagram of how the X-rays became the 3D model. On a computer the CT atlas
+ * and the fractures sit in lanes beside the main flow; on a phone each is joined onto the step it
+ * feeds (see .flow in styles.css).
  */
 
-// #/notes/<id> scrolls to and highlights these boxes. The 3D tab links to #/notes/fractures and
-// #/notes/bones.
-const TARGETS: Record<string, string[]> = {
-  xrays: ['xrays'],
-  normalize: ['normalize'],
-  landmarks: ['landmarks'],
-  angles: ['angles'],
-  atlas: ['atlas'],
-  fit: ['fit'],
-  fractures: ['fractures', 'model'],
-  model: ['model'],
-  data: ['data'],
-  bones: ['fit', 'atlas'],
-}
+// #/notes/<step> scrolls to and highlights that step's box. The 3D tab links to these two, which light up two boxes.
+const TARGETS: Record<string, string[]> = { fractures: ['fractures', 'model'], bones: ['fit', 'atlas'] }
 
 function showTarget(hash: string) {
-  const ids = TARGETS[hash.split('/')[2] ?? '']
-  if (!ids) return
+  const step = hash.split('/')[2] ?? ''
+  const ids = TARGETS[step] ?? [step]
   const els = ids.map((id) => document.getElementById(`step-${id}`)).filter((e): e is HTMLElement => !!e)
   els[0]?.scrollIntoView({ block: 'center' })
   for (const el of els) {
@@ -39,11 +25,9 @@ function showTarget(hash: string) {
 }
 
 /** Held-out check: fitted on 5 views, tested on the 6th, in turn. */
-type Check = Partial<Record<Side, Validation>>
-
-async function loadCheck(side: Side): Promise<Validation | null> {
-  const report = await getJson<FitReport>(apiUrl(`fit/${side}.json`))
-  return getJson<Validation>(apiUrl(`fit/${side}_validation_${report?.mode ?? 'full'}.json`))
+async function loadCheck(side: Side): Promise<Validation> {
+  const { mode } = await getJson<FitReport>(`fit/${side}.json`)
+  return getJson<Validation>(`fit/${side}_validation_${mode}.json`)
 }
 
 function Box(props: {
@@ -69,12 +53,13 @@ function Box(props: {
 const Down = ({ n }: { n: number }) => <div className={`flow-arrow fa-a${n}`} aria-hidden />
 
 export function NotesPage() {
-  const [check, setCheck] = useState<Check>({})
+  const [check, setCheck] = useState<Record<Side, Validation> | null>(null)
   const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
-    Promise.all(SIDES.map(loadCheck))
-      .then(([left, right]) => setCheck({ left: left ?? undefined, right: right ?? undefined }))
+    // Optional: the diagram leaves the check out until both sides have one.
+    Promise.all([loadCheck('left'), loadCheck('right')])
+      .then(([left, right]) => setCheck({ left, right }))
       .catch(() => undefined)
       .finally(() => setLoaded(true))
   }, [])
@@ -88,8 +73,6 @@ export function NotesPage() {
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [loaded])
-
-  const { left, right } = check
 
   return (
     <div className="notes">
@@ -108,8 +91,8 @@ export function NotesPage() {
 
           <Box id="normalize" badge="2" title="Normalize">
             <p>
-              All turned to one orientation (left sides mirrored), brightness converted to how much X-ray each spot
-              absorbed, and every pixel sorted into anatomy, air, side marker or unusable.
+              Left sides mirrored to look like right ones, brightness converted to how much X-ray each spot absorbed, and
+              every pixel sorted into anatomy, air, side marker or unusable.
             </p>
           </Box>
           <Down n={2} />
@@ -144,11 +127,11 @@ export function NotesPage() {
               each bone's shape, each view's camera and the foot's pose in each shot until the bone edges line up with
               the real X-rays. Toes are placed from landmarks only.
             </p>
-            {left && right && (
+            {check && (
               <p className="flow-note">
                 Check: fitted to 5 views and tested on the 6th, in turn, it matched the unseen view better than the
-                landmarks alone in {right.improved} of {right.folds.length} (right) and {left.improved} of{' '}
-                {left.folds.length} (left).
+                landmarks alone in {check.right.improved} of {check.right.folds.length} (right) and {check.left.improved}{' '}
+                of {check.left.folds.length} (left).
               </p>
             )}
           </Box>
@@ -189,7 +172,7 @@ export function NotesPage() {
             <a href="https://huggingface.co/datasets/BoneHub/vsd-feet-seg" target="_blank" rel="noreferrer">
               BoneHub/vsd-feet-seg
             </a>{' '}
-            (doi:10.57967/hf/10470; Fischer et al. 2023, <i>Scientific Data</i> 10:763), licensed{' '}
+            (doi:10.57967/hf/10470; Fischer 2023, <i>Scientific Data</i> 10:763), licensed{' '}
             <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">
               CC BY-NC-SA 4.0
             </a>

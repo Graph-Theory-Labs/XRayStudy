@@ -16,9 +16,8 @@ import pydicom
 
 VIEW_CODES = {"AP": "ap", "OBL": "oblique", "LAT": "lateral"}
 
-# Fujifilm private fields. Their meaning isn't documented; these labels are working guesses.
-PRIVATE_LOG_S = (0x0025, 0x1010)  # observed: equals 480 - 100*log10(S) to within 0.5
-PRIVATE_L_CANDIDATE = (0x0025, 0x1012)  # hypothesis: latitude (L value) x 100
+# Fujifilm private field. Its meaning isn't documented; it appears to be 480 - 100*log10(S).
+PRIVATE_LOG_S = (0x0025, 0x1010)
 
 
 def _get(ds: pydicom.Dataset, tag: tuple[int, int], default: Any = None) -> Any:
@@ -111,20 +110,16 @@ def read_header(path: Path) -> dict[str, Any]:
     s_value = _get(ds, (0x0018, 0x6000))
     s_value = float(s_value) if s_value is not None else None
     log_s_private = _get(ds, PRIVATE_LOG_S)
-    l_private = _get(ds, PRIVATE_L_CANDIDATE)
 
     exposure: dict[str, Any] = {
         "s_value": s_value,
         "note": "Fujifilm S value: higher means less exposure reached the detector.",
         "private_0025_1010": log_s_private,
-        "private_0025_1012": l_private,
     }
     if s_value and log_s_private is not None:
         exposure["private_0025_1010_matches_log_s"] = abs(
             (480.0 - 100.0 * math.log10(s_value)) - float(log_s_private)
         ) < 1.0
-    if l_private is not None:
-        exposure["l_value_candidate"] = float(l_private) / 100.0
 
     rows, cols = int(ds.Rows), int(ds.Columns)
     out: dict[str, Any] = {

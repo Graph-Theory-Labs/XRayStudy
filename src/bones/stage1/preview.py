@@ -6,6 +6,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from bones.sheets import grid
+
 COLORS = {
     "field": (60, 220, 60),
     "valid": (40, 140, 255),
@@ -60,15 +62,9 @@ def overlay(
 
 
 def contact_sheet(images: list[Image.Image], labels: list[str], cols: int = 6, tile: int = 420) -> Image.Image:
-    from PIL import ImageDraw
-
-    rows = (len(images) + cols - 1) // cols
-    sheet = Image.new("RGB", (cols * tile, rows * (tile + 24)), (30, 30, 30))
-    draw = ImageDraw.Draw(sheet)
-    for i, (im, label) in enumerate(zip(images, labels)):
-        t = im.copy()
-        t.thumbnail((tile - 8, tile - 8))
-        x, y = (i % cols) * tile, (i // cols) * (tile + 24)
-        sheet.paste(t, (x + (tile - t.width) // 2, y + 24 + (tile - t.height) // 2))
-        draw.text((x + 6, y + 6), label, fill=(230, 230, 230))
-    return sheet
+    thumbs = []
+    for im in images:
+        thumb = im.copy()
+        thumb.thumbnail((tile - 8, tile - 8))
+        thumbs.append(thumb)
+    return grid(thumbs, labels, cols, (tile, tile), header=24, background=(30, 30, 30))

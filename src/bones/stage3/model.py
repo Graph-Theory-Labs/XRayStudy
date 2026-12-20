@@ -55,10 +55,6 @@ class View:
     sigma_dir: float  # rad
 
 
-def _batch_rot(rv: np.ndarray) -> np.ndarray:
-    return Rotation.from_rotvec(rv).as_matrix()
-
-
 class Problem:
     def __init__(
         self,
@@ -192,8 +188,8 @@ class Problem:
         }
 
     def rotations(self, p: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
-        r_cam = _batch_rot(p["W"]) @ self.r_init if len(self.views) else np.zeros((0, 3, 3))
-        r_phi = _batch_rot(p["PHI"]) if len(self.views) else np.zeros((0, 3, 3))
+        r_cam = g.rot(p["W"]) @ self.r_init if len(self.views) else np.zeros((0, 3, 3))
+        r_phi = g.rot(p["PHI"]) if len(self.views) else np.zeros((0, 3, 3))
         return r_cam, r_phi
 
     def line_dirs(self, L: np.ndarray) -> np.ndarray:

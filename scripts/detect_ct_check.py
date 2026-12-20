@@ -10,7 +10,7 @@ Each set of marks lives in its own folder laid out like the project root:
 
 Usage (from the project root):
 
-    uv run python scripts/detect_ct_check.py data/detect/v2/ct_check/detector [--mode conservative]
+    uv run python scripts/detect_ct_check.py data/check/detector [--mode conservative]
 
 Writes <dir>.json next to the folder and prints one table row.
 """
@@ -25,19 +25,16 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from bones.fit import ct_talus
-from bones.fit import fit as F
-from bones.fit.render import load_bones
-from bones.fit.scene import load_side
+from bones.fit import ct_talus, fit
 
 
 def talus_vs_ct(st) -> dict:
-    verts, _ = F.bone_meshes(st, step=1)["talus"]
+    verts, _ = fit.bone_meshes(st, step=1)["talus"]
     z = np.load(ct_talus.OUT)
     a = ct_talus.align(z["verts"], z["faces"], z["red"], verts)
     s = a["stats"]
     return {
-        "correlation": [round(c, 3) for c in F.scores(st)],
+        "correlation": [round(c, 3) for c in fit.scores(st)],
         "scale_fitted_over_ct": round(a["s"], 3),  # the CT talus scaled onto the fitted one
         "shape_median_mm": s["fitted_vs_real_shape_mm"]["median"],
         "shape_p95_mm": s["fitted_vs_real_shape_mm"]["p95"],
@@ -49,14 +46,13 @@ def talus_vs_ct(st) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("dir", type=Path)
-    ap.add_argument("--mode", choices=sorted(F.MODES), default="conservative")
+    ap.add_argument("--mode", choices=sorted(fit.MODES), default="conservative")
     args = ap.parse_args()
     t0 = time.time()
-    side, _, _ = load_side("right", 2.0, args.dir)
-    st = F.build_state(side, load_bones(Path("data/atlas")))
+    st = fit.load_state("right", args.dir)
     size = float(torch.exp(st.params["log_scale"]).detach())
     before = talus_vs_ct(st)
-    F.fit_side(st, log=lambda s: None, mode=args.mode)
+    fit.fit_side(st, args.mode, log=lambda s: None)
     after = talus_vs_ct(st)
     report = {
         "views": [v.view.name for v in st.views],

@@ -1,38 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchAnnotations, fetchCatalog, fetchFractureSites, fetchImages, loadImage } from '../lib/api'
+import { fetchAnnotations, fetchCatalog, fetchFractureSites, fetchImages, loadImage, loadMessage } from '../lib/api'
+import { autoWindow } from '../lib/autoWindow'
 import type { FractureSite } from '../lib/fractureSites'
 import type { AnnotationsDoc, Catalog, ImageInfo, RawImage, Target } from '../lib/types'
 import { useCompact } from '../lib/useCompact'
+import { cap, shortName, VIEW_NAMES } from '../lib/xrays'
 import { FracturePanel } from './FracturePanel'
 import { bestImage, FRACTURE_RED, fracturesOnImage, imageShowsFracture, shapeOf } from './fractures'
 import { type FocusRequest, type HoverInfo, ImageCanvas } from './ImageCanvas'
 import { LandmarkPanel } from './LandmarkPanel'
 import { statusOf } from './marks'
 
-const VIEW_NAMES: Record<string, string> = { ap: 'Front (AP)', oblique: 'Angled (oblique)', lateral: 'Side (lateral)' }
 const LABEL_NAMES = ['unusable', 'air', 'anatomy', 'side marker']
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-function autoWindow(img: RawImage): [number, number] {
-  const hist = new Uint32Array(4096)
-  let n = 0
-  for (let i = 0; i < img.pixels.length; i += 3) {
-    if (img.labels[i] === 0) continue
-    hist[img.pixels[i] & 4095]++
-    n++
-  }
-  const pick = (q: number) => {
-    let acc = 0
-    for (let v = 0; v < 4096; v++) {
-      acc += hist[v]
-      if (acc >= q * n) return v
-    }
-    return 4095
-  }
-  return [pick(0.005), pick(0.995)]
-}
-
-/** Read-only record of the stage 2 landmarks placed on each X-ray. */
+/** The Landmarks tab: the stage 2 landmarks and any fractures on each X-ray. */
 export function AnnotatePage() {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [images, setImages] = useState<ImageInfo[]>([])
@@ -59,7 +40,7 @@ export function AnnotatePage() {
         setImages(imgs)
         setDoc(d)
       })
-      .catch((e: unknown) => setLoadError(String(e)))
+      .catch((e: unknown) => setLoadError(loadMessage(e, 'No X-rays yet. Run: uv run bones-stage1')))
     // Optional: without the findings the X-rays simply show no fractures.
     fetchFractureSites()
       .then((d) => setFractures(d.fractures))
@@ -77,9 +58,9 @@ export function AnnotatePage() {
       .then((img) => {
         if (!alive) return
         setRaw({ name: info.name, img })
-        setWindows((w) => (w[info.name] ? w : { ...w, [info.name]: autoWindow(img) }))
+        setWindows((w) => (w[info.name] ? w : { ...w, [info.name]: autoWindow(img.pixels, img.labels) }))
       })
-      .catch((e: unknown) => setLoadError(String(e)))
+      .catch((e: unknown) => setLoadError(loadMessage(e, `The X-ray ${info.name} is missing.`)))
     // Preload the next image in the background.
     const next = images[current + 1]
     if (next) loadImage(next.name).catch(() => undefined)
@@ -129,9 +110,8 @@ export function AnnotatePage() {
     setCurrent(i)
     setFocus({ name: im.name, x: shape.center[0], y: shape.center[1], r: shape.ring, token: performance.now() })
   }
-  const shortName = (im: ImageInfo) => `${cap(im.side)} ${im.part} · ${VIEW_NAMES[im.view]}`
 
-  // Keyboard shortcuts (viewing only).
+  // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
@@ -148,7 +128,7 @@ export function AnnotatePage() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (loadError) return <div className="error">Couldn't load data: {loadError}. Has stage 1 been run?</div>
+  if (loadError) return <div className="error">{loadError}</div>
   if (!catalog || !doc || !info) return <div className="loading">Loading…</div>
 
   const win = windows[info.name]
@@ -176,7 +156,7 @@ export function AnnotatePage() {
           onChange={(e) => setWindows((w) => ({ ...w, [info.name]: [win[0], Math.max(+e.target.value, win[0] + 1)] }))}
         />
       </label>
-      <button onClick={() => raw && setWindows((w) => ({ ...w, [info.name]: autoWindow(raw.img) }))}>Auto contrast</button>
+      <button onClick={() => raw && setWindows((w) => ({ ...w, [info.name]: autoWindow(raw.img.pixels, raw.img.labels) }))}>Auto contrast</button>
     </>
   )
   const dimControl = (
@@ -198,7 +178,6 @@ export function AnnotatePage() {
       images={images}
       info={info}
       selectedId={selectedFractureId}
-      viewName={shortName}
       toggle={compact ? fractureToggle : undefined}
       onShow={showFracture}
     />
@@ -352,9 +331,7 @@ export function AnnotatePage() {
 
       <main className="viewer">
         <div className="toolbar">
-          <strong>
-            {cap(info.side)} {info.part} · {VIEW_NAMES[info.view]}
-          </strong>
+          <strong>{shortName(info)}</strong>
           {info.mirrored && <span className="note">Mirrored to look like a right foot. Inner and outer still mean the anatomy.</span>}
           <span className="spacer" />
           {contrastControls}

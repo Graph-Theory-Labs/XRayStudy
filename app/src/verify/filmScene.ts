@@ -1,15 +1,12 @@
 /**
- * The X-ray "films" around the 3D foot in the Where each X-ray was taken from view
- * (CameraViews.tsx), added to a FootViewer's scene.
- *
- * Each film sits on its shot's central ray, on the X-ray source's side of the foot, facing the
- * source, and shows the X-ray the way it was taken (right and down as seen from the source). An
- * arrow runs from the film along the beam to where it first meets bone. The selected film also
- * gets a cone around its beam: the direction's uncertainty, one standard deviation each way.
+ * The X-ray "films" CameraViews.tsx adds around the 3D foot. Each sits on its shot's central ray, on
+ * the source's side of the foot and facing the source, with an arrow along the beam to the first bone
+ * it meets. The selected film also gets a cone: the beam direction's uncertainty, one standard
+ * deviation each way.
  */
 import * as THREE from 'three/webgpu'
 import { type CameraView } from './cameraViewsData'
-import { viewLabel } from '../model/fitData'
+import { viewLabel } from '../lib/xrays'
 
 /** Films of ankle X-rays are blue, foot X-rays amber. */
 export const FILM_COLORS = { leg: '#4da3ff', foot: '#f0a840' } as const

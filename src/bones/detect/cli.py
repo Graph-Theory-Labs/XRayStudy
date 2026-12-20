@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -19,8 +20,13 @@ from PIL import Image, ImageDraw
 
 from bones.detect import train as T
 from bones.detect.model import PIXEL_MM
+from bones.sheets import stack, strip
+from bones.synth.generate import display
 
 CATALOG = Path("catalog/landmarks.json")
+MARKS = Path("data/stage2/annotations.json")
+SOURCE = "bones-detect annotate"  # recorded in the marks this command writes
+APPROX_MM = 3.5  # spread up to here is graded "approx"; wider ones, up to --max-sigma-mm, "guess"
 
 
 def cmd_train(args) -> None:
@@ -28,12 +34,14 @@ def cmd_train(args) -> None:
 
 
 def cmd_eval(args) -> None:
+    if not MARKS.exists():
+        sys.exit(f"No marks at {MARKS} to compare the detector with.")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     out = Path(args.model).parent
     model, ids = T.load_model(Path(args.model), device)
     catalog = json.loads(CATALOG.read_text())
     levels = catalog["confidence_levels"]
-    real = T.load_real(Path("data/stage1"), Path("data/stage2/annotations.json"))
+    real = T.load_real(Path("data/stage1"), MARKS)
     rows = T.score_real(model, real, ids, device)
     scored = [r for r in rows if "error_mm" in r]
     not_covered = sum(1 for r in real for k in r["marks"] if k not in ids)
@@ -43,7 +51,9 @@ def cmd_eval(args) -> None:
         if s["n"]:
             print(f"  {label:26s} n={s['n']:3d}  median {s['median_mm']:5.1f} mm  mean {s['mean_mm']:5.1f}  within 2 mm {s['within_2mm']:4.0%}  5 mm {s['within_5mm']:4.0%}  10 mm {s['within_10mm']:4.0%}")
 
-    print(f"Detector against the stage 2 marks (placed by eye, not verified) on {len(real)} real films ({not_covered} marks are on landmarks it doesn't have)")
+    if json.loads(MARKS.read_text()).get("source") == SOURCE:
+        print(f"WARNING: a detector placed the marks in {MARKS}, so these scores don't measure its accuracy.")
+    print(f"Detector against the marks in {MARKS} on {len(real)} real films ({not_covered} marks are on landmarks it doesn't have)")
     line("all", scored)
     print("By view")
     for v in sorted({r["view"] for r in scored}):
@@ -69,8 +79,6 @@ def cmd_eval(args) -> None:
     # Picture: stage 2 marks (green) joined to the detector's (red).
     tiles = []
     for r in real:
-        from bones.synth.generate import display
-
         im = Image.fromarray(display(r["attn"])).convert("RGB").resize((960, 960), Image.Resampling.LANCZOS)
         d = ImageDraw.Draw(im)
         for row in scored:
@@ -83,48 +91,27 @@ def cmd_eval(args) -> None:
         d.text((6, 6), r["name"], fill=(255, 255, 255))
         ox, oy = r["offset"]
         tiles.append(im.crop((ox * 2, oy * 2, 960 - ox * 2, 960 - oy * 2)))
-    h = 700
-    tiles = [t.resize((int(t.width * h / t.height), h)) for t in tiles]
-    rows_ = [tiles[:6], tiles[6:]]
-    sheet = Image.new("RGB", (max(sum(t.width + 4 for t in rw) for rw in rows_), h * 2), (25, 25, 25))
-    for j, rw in enumerate(rows_):
-        x = 0
-        for t in rw:
-            sheet.paste(t, (x, j * h))
-            x += t.width + 4
-    sheet.save(out / "real_overlay.jpg", quality=88)
+    stack([strip(tiles[k : k + 6], 700) for k in range(0, len(tiles), 6)]).save(out / "real_overlay.jpg", quality=88)
     print(f"Wrote {out / 'real_scores.json'} and {out / 'real_overlay.jpg'} (green ring = stage 2 mark, red dot = detector; {PIXEL_MM} mm per pixel)")
 
 
 def to_annotations(rows: list[dict], real: list[dict], catalog: dict, skip: set[str], max_sigma_mm: float) -> dict:
-    """The detector's marks in the stage 2 annotation format, so stage 3 and the fit can use them as they are.
-
-    A mark is kept when the detector says the landmark is in the picture, the catalog lists it for
-    that view, and its spread is below ``max_sigma_mm``. Stage 3 knows three confidence grades;
-    the spread picks one (its floor is about 2.5 mm, set by the blur of the training targets).
-    """
-    usual = {p["id"]: set(p["views"]) for p in catalog["points"]}
-    by_name = {r["name"]: r for r in real}
+    """The detector's usable marks, except landmarks in ``skip``, in the stage 2 annotation format."""
     images: dict[str, dict] = {r["name"]: {"points": {}, "lines": {}, "notVisible": []} for r in real}
-    for row in rows:
-        r = by_name[row["image"]]
-        pid = row["landmark"]
-        if pid in skip or row["view"] not in usual[pid] or row["present"] < 0.5 or row["sigma_mm"] > max_sigma_mm:
-            continue
-        f, (ox, oy) = r["factor"], r["offset"]
-        grade = "approx" if row["sigma_mm"] <= 3.5 else "guess"
-        images[row["image"]]["points"][pid] = {
-            "x": round((row["x"] - ox) * f + (f - 1) / 2, 1), "y": round((row["y"] - oy) * f + (f - 1) / 2, 1),
-            "confidence": grade, "updated": "detector", "sigma_mm": round(row["sigma_mm"], 2),
-        }
-    return {"version": 1, "catalogVersion": catalog["version"], "updated": "detector", "source": "bones-detect annotate", "images": images}
+    for m in T.usable_marks(rows, real, catalog, APPROX_MM, max_sigma_mm):
+        if m["landmark"] not in skip:
+            images[m["image"]]["points"][m["landmark"]] = {
+                "x": round(m["x"], 1), "y": round(m["y"], 1),
+                "confidence": m["confidence"], "updated": "detector", "sigma_mm": round(m["sigma_mm"], 2),
+            }
+    return {"version": 1, "catalogVersion": catalog["version"], "updated": "detector", "source": SOURCE, "images": images}
 
 
 def cmd_annotate(args) -> None:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, ids = T.load_model(Path(args.model), device)
     catalog = json.loads(CATALOG.read_text())
-    real = T.load_real(Path(args.stage1), Path("/nonexistent"))
+    real = T.load_real(Path(args.stage1))
     ann = to_annotations(T.score_real(model, real, ids, device), real, catalog, set(args.skip), args.max_sigma_mm)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(ann, indent=1))

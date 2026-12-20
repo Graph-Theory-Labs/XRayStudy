@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
+import cv2
 import numpy as np
 import torch
 from scipy.optimize import brentq
@@ -25,7 +26,7 @@ from bones.synth.volume import FootVolume
 
 VIEW_KEYS = tuple(g.NOMINAL_VIEWS)
 SID_MM = 1000.0
-# Detector sizes of the real films (cols x rows at 0.15 mm), in mm.
+# Film sizes to draw from, width and height in mm. The larger is used for 3 films in 10.
 DETECTORS_MM = ((256.95, 363.9), (350.4, 425.4))
 LANDSCAPE = {"foot-lateral"}
 EDGE_MARGIN_MM = 5.0
@@ -50,7 +51,7 @@ def sample_view(fv: FootVolume, key: str, groups: dict[str, str], rng: np.random
     angle, tilt = VIEW_SAMPLERS[key](rng)
     roll = rng.normal(0, 8)
     r_cam_body = g.rot_z(roll * g.DEG) @ g.camera_from_direction(g.view_direction(key, angle, tilt), np.array(nv["down"], float))
-    size = rng.uniform(0.92, 1.14)  # relative to the CT feet; reaches past a foot 7-8% larger than their average
+    size = rng.uniform(0.92, 1.14)  # relative to this CT foot
 
     w, h = DETECTORS_MM[int(rng.random() < 0.3)]
     if key in LANDSCAPE:
@@ -162,8 +163,6 @@ def display(attn: np.ndarray, sharpen: float = 0.0) -> np.ndarray:
     """8-bit picture with bone white, stretched over the anatomy (as stage 1 previews are)."""
     a = np.nan_to_num(np.asarray(attn, np.float32), nan=0.0)
     if sharpen > 0:
-        import cv2
-
         a = a + sharpen * (a - cv2.GaussianBlur(a, (0, 0), 3.0))
     body = a > 0.05
     lo, hi = np.percentile(a[body], [0.5, 99.5]) if body.sum() > 100 else (0.0, 1.0)

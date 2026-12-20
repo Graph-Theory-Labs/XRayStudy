@@ -18,7 +18,6 @@ from scipy import ndimage as ndi
 
 from bones.atlas.feet import BONES
 from bones.stage2.ingest import ingest
-from bones.stage3 import geometry as g
 from bones.stage3.model import Problem
 
 # Catalog landmark -> atlas bone it sits on (sesamoids aren't atlas bones).
@@ -51,6 +50,7 @@ class View:
     u: np.ndarray  # detector mm of pixel centers, columns
     v: np.ndarray  # rows
     pixel_mm: float
+    film_pixel_mm: float  # the original film's, which marks are placed in
 
 
 @dataclass
@@ -78,7 +78,7 @@ def _downsample(arr: np.ndarray, k: int) -> np.ndarray:
     return a
 
 
-def load_side(side: str, pixel_mm: float, root: Path = Path(".")) -> tuple[Side, Problem, np.ndarray]:
+def load_side(side: str, pixel_mm: float, root: Path = Path(".")) -> Side:
     catalog = json.loads((root / "catalog/landmarks.json").read_text())
     template = json.loads((root / "catalog/foot_template_ct.json").read_text())
     stage1 = root / "data/stage1"
@@ -108,13 +108,9 @@ def load_side(side: str, pixel_mm: float, root: Path = Path(".")) -> tuple[Side,
             View(
                 name=pv.name, key=pv.key, sid=pv.sid, principal=pv.c0 + p["C"][v], r_cam_leg=r_cam[v],
                 t_cam=p["T"][v].copy(), phi=p["PHI"][v].copy(), tau=p["TAU"][v].copy(),
-                image=img.astype(np.float32), anatomy=anat, skin_band=band, u=u, v=vv, pixel_mm=k * spacing,
+                image=img.astype(np.float32), anatomy=anat, skin_band=band, u=u, v=vv, pixel_mm=k * spacing, film_pixel_mm=spacing,
             )
         )
     lms = {pid: p["X"][i].copy() for i, pid in enumerate(prob.point_ids)}
     tmpl = {k: np.array(v, float) for k, v in template["points"].items()}
-    return Side(side, prob.a.copy(), float(np.exp(p["S"][0, 0])), views, lms, tmpl), prob, theta
-
-
-def rot(v: np.ndarray) -> np.ndarray:
-    return g.rot(np.asarray(v, float))
+    return Side(side, prob.a.copy(), float(np.exp(p["S"][0, 0])), views, lms, tmpl)

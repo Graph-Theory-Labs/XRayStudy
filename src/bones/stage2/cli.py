@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
 
     if not args.annotations.exists():
-        sys.exit(f"No annotations yet at {args.annotations}. Place landmarks in the app first (cd app && npm run dev).")
+        sys.exit(f"No annotations at {args.annotations}. Run `bones-detect annotate --out {args.annotations}` to place the landmarks.")
     catalog = json.loads(args.catalog.read_text())
     manifest = json.loads((args.stage1 / "manifest.json").read_text())
     annotations = json.loads(args.annotations.read_text())

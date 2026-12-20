@@ -19,7 +19,6 @@ from scipy.signal import find_peaks
 class AirBody:
     air_map: np.ndarray  # float32, same shape as the image
     body: np.ndarray  # bool
-    air: np.ndarray  # bool: pixels used as air
     air_peak: float
     air_noise: float  # robust standard deviation of air pixels about the fitted surface
     air_range: tuple[float, float]  # 2nd-98th percentile of the fitted surface over the field
@@ -77,12 +76,10 @@ def separate(a: np.ndarray, valid: np.ndarray, degree: int = 3, iterations: int 
             body = np.isin(lab, big)
         body = ndi.binary_fill_holes(body) & valid
 
-    air = inner & ~ndi.binary_dilation(body, iterations=25)
     lo, hi = np.percentile(air_map[valid], [2, 98])
     return AirBody(
         air_map=air_map,
         body=body,
-        air=air,
         air_peak=peak,
         air_noise=noise,
         air_range=(float(lo), float(hi)),

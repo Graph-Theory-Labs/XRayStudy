@@ -2,7 +2,8 @@
 
 For each of the 28 bones:
   1. Every foot's copy of the bone is put in its body frame (foot frame for foot bones, leg
-     frame for the tibia and fibula, which are cut 100 mm above the ankle so all copies match).
+     frame for the tibia and fibula). Any shaft more than 100 mm above the ankle is left out; most
+     scans stop near 60 mm.
   2. Each copy is rigidly aligned (ICP) to a reference copy, the one closest to the median size.
   3. Each aligned copy is resampled onto a shared 0.6 mm grid as a truncated signed distance
      field (negative inside, +-10 mm cap), together with its CT density in Hounsfield units.
@@ -25,6 +26,7 @@ from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
 from skimage.measure import marching_cubes
 
+from bones.align import icp
 from bones.atlas.feet import BONES, LEG_BONES, Foot, cases, label_ids, landmarks, load_case
 
 GRID_MM = 0.6
@@ -33,6 +35,7 @@ TRUNC_MM = 10.0
 LEG_CUT_MM = 100.0
 N_MODES = 10
 ICP_POINTS = 3000
+ICP_ITERS = 40
 # Toe bones are placed relative to the bone behind them, so the joints stay together even though
 # toe curl varies a lot between the cadavers.
 PARENT = {
@@ -51,23 +54,6 @@ def body_points(foot: Foot, bone: str) -> np.ndarray:
     if bone in LEG_BONES:
         p = p[p[:, 2] < LEG_CUT_MM]
     return p
-
-
-def icp(src: np.ndarray, dst_tree: cKDTree, dst: np.ndarray, iters: int = 40) -> tuple[np.ndarray, np.ndarray, float]:
-    """Rigid R, t with R @ src + t ~ dst (trimmed point-to-point ICP)."""
-    r, t = np.eye(3), dst.mean(0) - src.mean(0)
-    for _ in range(iters):
-        moved = src @ r.T + t
-        d, idx = dst_tree.query(moved)
-        keep = d <= np.quantile(d, 0.9)
-        a, b = src[keep], dst[idx[keep]]
-        ca, cb = a.mean(0), b.mean(0)
-        u, _, vt = np.linalg.svd((a - ca).T @ (b - cb))
-        s = np.diag([1, 1, np.sign(np.linalg.det(vt.T @ u.T))])
-        r = vt.T @ s @ u.T
-        t = cb - r @ ca
-    d, _ = dst_tree.query(src @ r.T + t)
-    return r, t, float(np.sqrt(np.mean(d**2)))
 
 
 def _sample(foot: Foot, bone: str, body_pts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -115,8 +101,12 @@ def build(out: Path, log=print) -> dict[str, Any]:
         med = np.median(list(vols.values()))
         ref = min(vols, key=lambda k: abs(vols[k] - med))
         refs[bone] = ref
-        tree = cKDTree(by_foot[ref])
-        align[bone] = {k: icp(p, tree, by_foot[ref]) for k, p in by_foot.items()}
+        dst = by_foot[ref]
+        tree = cKDTree(dst)
+        align[bone] = {}
+        for k, p in by_foot.items():
+            _, r, t, d = icp(p, dst, tree, np.eye(3), dst.mean(0) - p.mean(0), ICP_ITERS)
+            align[bone][k] = (r, t, float(np.sqrt(np.mean(d**2))))
     log(f"  aligned all bones ({time.time() - t0:.0f}s)")
 
     # Grids from the reference copies.
@@ -135,18 +125,14 @@ def build(out: Path, log=print) -> dict[str, Any]:
     for case in cases():
         for foot in load_case(case, ids):
             for bone in foot.bones:
-                if foot.key not in align[bone]:
-                    continue
                 lo, shape = grids[bone]
                 idx = np.indices(shape).reshape(3, -1).T
                 q = lo + idx * GRID_MM
                 r, t, _ = align[bone][foot.key]
                 pts = (q - t) @ r  # = r.T @ (q - t)
-                if bone in LEG_BONES:
-                    cut = pts[:, 2] >= LEG_CUT_MM
                 m, ct = _sample(foot, bone, pts)
                 if bone in LEG_BONES:
-                    m[cut] = 0.0
+                    m[pts[:, 2] >= LEG_CUT_MM] = 0.0
                 inside = (m >= 0.5).reshape(shape)
                 d_out = ndi.distance_transform_edt(~inside, sampling=GRID_MM)
                 d_in = ndi.distance_transform_edt(inside, sampling=GRID_MM)
@@ -229,7 +215,7 @@ def repose(bones_dir: Path) -> None:
     to the bone behind them and chained onto it, so their joints stay together.
     """
     final: dict[str, tuple[np.ndarray, np.ndarray]] = {}
-    data = {b: dict(np.load(bones_dir / f"{b}.npz")) for b in BONES if (bones_dir / f"{b}.npz").exists()}
+    data = {b: dict(np.load(bones_dir / f"{b}.npz")) for b in BONES}
     for bone, z in data.items():
         inside = np.argwhere(z["mean_sdf"] < 0)
         c = z["grid_origin"] + inside.mean(0) * float(z["grid_spacing"])

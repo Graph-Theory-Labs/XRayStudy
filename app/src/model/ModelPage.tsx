@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { BONE_GROUPS, boneLabel, shortLabel } from './bones'
-import { type Fracture, loadFractures, type Side, viewLabel } from './fitData'
+import { type Fracture, loadFractures } from './fitData'
 import { FootViewer, type FractureMarker } from './viewer'
-import { apiUrl } from '../lib/api'
+import { apiUrl, loadMessage } from '../lib/api'
+import type { Side } from '../lib/types'
 import { useMediaQuery } from '../lib/useCompact'
+import { viewLabel } from '../lib/xrays'
 
 export default function ModelPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -38,10 +40,11 @@ export default function ModelPage() {
         setReady(true)
       })
       .catch((e: unknown) => setError(String(e)))
+    // Optional: without them the model shows no fractures.
     for (const s of ['right', 'left'] as const) {
       loadFractures(s)
         .then((f) => setFractures((x) => ({ ...x, [s]: f })))
-        .catch(() => undefined)
+        .catch(() => setFractures((x) => ({ ...x, [s]: [] })))
     }
     return () => {
       disposed = true
@@ -59,9 +62,9 @@ export default function ModelPage() {
     setSelected(null)
     v.load(apiUrl(`fit/${side}_foot.glb`))
       .then(() => alive && setLoading(false))
-      .catch(() => {
+      .catch((e: unknown) => {
         if (!alive) return
-        setError('No fitted model for this foot yet. Run: uv run bones-fit run')
+        setError(loadMessage(e, 'No fitted model for this foot yet. Run: uv run bones-fit run'))
         setLoading(false)
       })
     return () => {
@@ -108,6 +111,9 @@ export default function ModelPage() {
 
   const fracture = selected?.startsWith('fracture:') ? sideFractures.find((f) => `fracture:${f.id}` === selected) : undefined
   const bone = selected && !fracture ? selected : null
+  const wedge = fracture?.wedge_width_mm
+    ? `Two breaks with a wedge of bone between them, about ${fracture.wedge_width_mm.toFixed(1)} mm wide.`
+    : ''
 
   return (
     <div className="model">
@@ -161,7 +167,7 @@ export default function ModelPage() {
           </label>
           <button onClick={() => viewerRef.current?.resetView()}>Reset view</button>
         </div>
-        <div className="canvas-wrap three">
+        <div className="canvas-wrap">
           <canvas ref={canvasRef} />
           {loading && !error && <div className="overlay">Loading the model…</div>}
           {error && <div className="overlay error">{error}</div>}
@@ -183,22 +189,24 @@ export default function ModelPage() {
           <>
             <h2 className="frac-title">{fracture.label}</h2>
             <dl>
-              <dt>Where</dt>
-              <dd>{fracture.part_of_bone}</dd>
-              {fracture.carved?.second_break && (
+              {fracture.part_of_bone && (
                 <>
-                  <dt>Shape</dt>
+                  <dt>Where</dt>
+                  <dd>{fracture.part_of_bone}</dd>
+                </>
+              )}
+              {(wedge || fracture.note) && (
+                <>
+                  <dt>{wedge ? 'Shape' : 'Note'}</dt>
                   <dd>
-                    Two breaks that meet at the outer edge of the bone, with a thin wedge of bone between them, about{' '}
-                    {fracture.carved.second_break.wedge_width_at_inner_end_mm.toFixed(1)} mm wide at the joint with the cuboid.
-                    {fracture.carved.structure_confidence === 'probable' &&
-                      ' Likely but not certain: it could also be one break slanting from top to bottom.'}
+                    {wedge} {fracture.note}
                   </dd>
                 </>
               )}
               <dt>Seen on</dt>
               <dd>
-                {fracture.views_used.map(viewLabel).join('; ')} ({fracture.confidence})
+                {fracture.views_used.map(viewLabel).join('; ')}
+                {fracture.confidence && ` (${fracture.confidence})`}
               </dd>
             </dl>
             <button className="zoom-button" onClick={() => focusFracture(fracture)}>

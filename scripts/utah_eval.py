@@ -16,7 +16,6 @@ used for scoring. Films have no source distance in their headers; 1000 mm is ass
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 import math
 import time
@@ -28,11 +27,15 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
+from bones.align import icp, pca_starts
+
 SRC = Path("data/ct/utah-arthrodesis/Hive_Tibiotalar_Arthrodesis_Biomechanics")
 WORK = Path("data/ct/utah-arthrodesis/work")
 VIEW_FILES = (("ap", "AP"), ("oblique", "Mortise"), ("lateral", "Lateral"))
 ASSUMED_SID_MM = 1000.0
 BONES3 = ("tibia", "talus", "calcaneus")
+APPROX_MM, GUESS_MM = 4.0, 10.0  # detector spreads up to here are graded "approx" and "guess"; wider ones are dropped
+ICP_ITERS = 80
 TIBIA_DISTAL_MM = 40.0  # compare the tibia only this far above its lower end (the atlas tibia is a stump)
 
 
@@ -112,52 +115,31 @@ def cmd_prep(args) -> None:
 
 
 # ----- detect -------------------------------------------------------------------------------
-def confidence(sigma_mm: float) -> str | None:
-    """The detector's spread -> a confidence level stage 3 understands."""
-    if sigma_mm <= 1.5:
-        return "sure"
-    if sigma_mm <= 4.0:
-        return "approx"
-    if sigma_mm <= 10.0:
-        return "guess"
-    return None
-
-
 def cmd_detect(args) -> None:
     import torch
 
     from bones.detect import train as T
+    from bones.sheets import strip
     from bones.synth.generate import display
 
     device = args.device
     model, ids = T.load_model(Path(args.model), device)
     epoch = torch.load(args.model, map_location="cpu", weights_only=True)["epoch"]
     catalog = json.loads(Path("catalog/landmarks.json").read_text())
-    usual = {p["id"]: set(p["views"]) for p in catalog["points"]}
     tiles = []
     for n, side in subjects():
         root = WORK / n
-        real = T.load_real(root / "data/stage1", root / "none.json")
+        real = T.load_real(root / "data/stage1")
         rows = T.score_real(model, real, ids, device)
         ann: dict = {"version": 1, "detector_epoch": epoch, "images": {}}
-        kept = dropped = 0
+        marks = T.usable_marks(rows, real, catalog, APPROX_MM, GUESS_MM)
         for r in real:
             f, (ox, oy) = r["factor"], r["offset"]
-            pts = {}
-            for row in rows:
-                if row["image"] != r["name"]:
-                    continue
-                conf = confidence(row["sigma_mm"])
-                if row["present"] < 0.5 or conf is None or r["view"] not in usual[row["landmark"]]:
-                    dropped += 1
-                    continue
-                pts[row["landmark"]] = {"x": (row["x"] - ox) * f + (f - 1) / 2, "y": (row["y"] - oy) * f + (f - 1) / 2,
-                                        "confidence": conf, "sigma_mm": row["sigma_mm"], "present": row["present"]}
-                kept += 1
+            pts = {m["landmark"]: {k: m[k] for k in ("x", "y", "confidence", "sigma_mm", "present")} for m in marks if m["image"] == r["name"]}
             ann["images"][r["name"]] = {"points": pts, "lines": {}}
             im = Image.fromarray(display(r["attn"])).convert("RGB").resize((960, 960), Image.Resampling.LANCZOS)
             d = ImageDraw.Draw(im)
-            color = {"sure": (60, 255, 60), "approx": (255, 220, 0), "guess": (255, 80, 80)}
+            color = {"approx": (255, 220, 0), "guess": (255, 80, 80)}
             for pid, p in pts.items():
                 x, y = ((p["x"] - (f - 1) / 2) / f + ox) * 2 + 0.5, ((p["y"] - (f - 1) / 2) / f + oy) * 2 + 0.5
                 d.ellipse([x - 4, y - 4, x + 4, y + 4], outline=color[p["confidence"]], width=2)
@@ -166,49 +148,21 @@ def cmd_detect(args) -> None:
             tiles.append(im.crop((ox * 2, oy * 2, 960 - ox * 2, 960 - oy * 2)))
         (root / "data/stage2").mkdir(parents=True, exist_ok=True)
         (root / "data/stage2/annotations.json").write_text(json.dumps(ann, indent=1))
-        print(f"subject {n}: kept {kept} detections, dropped {dropped}")
-    h = 760
-    tiles = [t.resize((int(t.width * h / t.height), h)) for t in tiles]
+        print(f"subject {n}: kept {len(marks)} detections, dropped {len(rows) - len(marks)}")
     for k in range(0, len(tiles), 6):
-        row = tiles[k : k + 6]
-        sheet = Image.new("RGB", (sum(t.width + 4 for t in row), h), (25, 25, 25))
-        x = 0
-        for t in row:
-            sheet.paste(t, (x, 0))
-            x += t.width + 4
-        sheet.save(WORK / f"detect_overlay_{k // 6}.jpg", quality=88)
-    print(f"detector checkpoint: epoch {epoch}; overlays in {WORK} (green = tight, yellow = approximate, red = loose)")
+        strip(tiles[k : k + 6], 760).save(WORK / f"detect_overlay_{k // 6}.jpg", quality=88)
+    print(f"detector checkpoint: epoch {epoch}; overlays in {WORK} (yellow = approximate, red = loose)")
 
 
 # ----- fit and score ------------------------------------------------------------------------
-def _icp_rigid(src: np.ndarray, tree: cKDTree, dst: np.ndarray, R: np.ndarray, t: np.ndarray, scale: bool, iters: int = 80):
-    from bones.fit.ct_talus import similarity
-
-    s = 1.0
-    for _ in range(iters):
-        d, j = tree.query(s * src @ R.T + t)
-        keep = d <= np.quantile(d, 0.9)
-        s, R, t = similarity(src[keep], dst[j[keep]], scale)
-    return s, R, t
-
-
-def _pca_starts(a: np.ndarray, b: np.ndarray):
-    axes = lambda x: np.linalg.eigh(np.cov((x - x.mean(0)).T))[1][:, ::-1]
-    Va, Vb = axes(a), axes(b)
-    for signs in itertools.product([1, -1], repeat=3):
-        R0 = Vb @ np.diag(signs) @ Va.T
-        if np.linalg.det(R0) > 0:
-            yield R0, b.mean(0) - R0 @ a.mean(0)
-
-
 def surface_distance(model_v: np.ndarray, ct_pts: np.ndarray, scale: bool, start=None, one_way: bool = False) -> dict:
     """Align a model bone to the CT bone (ICP, with or without a size change) and measure the gap."""
     tree = cKDTree(ct_pts)
     rng = np.random.default_rng(0)
     src = model_v[rng.choice(len(model_v), min(6000, len(model_v)), replace=False)]
     best = None
-    for R0, t0 in ([start] if start is not None else _pca_starts(model_v, ct_pts)):
-        s, R, t = _icp_rigid(src, tree, ct_pts, R0, t0, scale)
+    for R0, t0 in ([start] if start is not None else pca_starts(model_v, ct_pts)):
+        s, R, t, _ = icp(src, ct_pts, tree, R0, t0, ICP_ITERS, scale)
         d, _ = tree.query(s * model_v @ R.T + t)
         if best is None or np.median(d) < best[0]:
             best = (float(np.median(d)), s, R, t, d)
@@ -226,7 +180,7 @@ def ct_bones(n: str, side: str) -> dict[str, np.ndarray]:
     out = {}
     for b in BONES3:
         m = trimesh.load(SRC / f"AD_{n}" / f"NonAD_{n}_{side.capitalize()}_{b.capitalize()}.stl")
-        pts = np.asarray(m.sample(120000, seed=0)) if hasattr(m, "sample") else np.asarray(m.vertices)
+        pts = np.asarray(m.sample(120000, seed=0))
         if side == "left":
             pts = pts * np.array([-1.0, 1.0, 1.0])
         out[b] = pts
@@ -242,7 +196,7 @@ def score_meshes(meshes: dict, ct: dict[str, np.ndarray]) -> dict:
         tv = meshes["tibia"][0]
         low = tv[tv[:, 2] <= tv[:, 2].min() + TIBIA_DISTAL_MM]
         # The CT tibia is much longer than the atlas stump: start from where the talus landed, compare one way.
-        tib = surface_distance(low, ct["tibia"], scale, start=(tal["R"], tal["t"] + (tal["scale"] - 1) * 0), one_way=True)
+        tib = surface_distance(low, ct["tibia"], scale, start=(tal["R"], tal["t"]), one_way=True)
         res[key] = {b: {k: round(v, 3) for k, v in r.items() if k not in ("R", "t")} for b, r in (("tibia", tib), ("talus", tal), ("calcaneus", cal))}
     return res
 
@@ -250,9 +204,7 @@ def score_meshes(meshes: dict, ct: dict[str, np.ndarray]) -> dict:
 def cmd_fit(args) -> None:
     import torch
 
-    from bones.fit import fit as F
-    from bones.fit.render import load_bones
-    from bones.fit.scene import load_side
+    from bones.fit import fit
 
     todo = [s for s in subjects() if not args.only or s[0] in args.only]
     for n, side in todo:
@@ -263,23 +215,22 @@ def cmd_fit(args) -> None:
             continue
         t0 = time.time()
         ct = ct_bones(n, side)
-        s, prob, theta = load_side(side, 2.0, root)
-        st = F.build_state(s, load_bones(Path("data/atlas")))
+        st = fit.load_state(side, root)
         names = [v.view.name for v in st.views]
         stage3_scale = float(torch.exp(st.params["log_scale"]))
         # Baselines: the atlas mean at its own size, and at the size stage 3 worked out from the landmarks.
         with torch.no_grad():
             st.params["log_scale"].fill_(0.0)
-            mean = score_meshes(F.bone_meshes(st, step=1), ct)
+            mean = score_meshes(fit.bone_meshes(st, step=1), ct)
             st.params["log_scale"].fill_(math.log(stage3_scale))
-        landmark = score_meshes(F.bone_meshes(st, step=1), ct)
-        before = F.scores(st)
+        landmark = score_meshes(fit.bone_meshes(st, step=1), ct)
+        before = fit.scores(st)
         (root / "overlays").mkdir(exist_ok=True)
-        F.fit_side(st, log=lambda m: None, mode=args.mode)
-        after = F.scores(st)
+        fit.fit_side(st, args.mode, log=lambda m: None)
+        after = fit.scores(st)
         for i, nm in enumerate(names):
-            F.overlay_png(st, i, root / "overlays" / f"{nm}_{args.mode}.png")
-        fitted = score_meshes(F.bone_meshes(st, step=1), ct)
+            fit.overlay_png(st, i, root / "overlays" / f"{nm}_{args.mode}.png")
+        fitted = score_meshes(fit.bone_meshes(st, step=1), ct)
         ann = json.loads((root / "data/stage2/annotations.json").read_text())
         rec = {
             "subject": n, "side": side, "mode": args.mode, "views": names, "detector_epoch": ann.get("detector_epoch"),

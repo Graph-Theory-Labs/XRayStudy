@@ -1,24 +1,11 @@
-import { apiUrl } from '../lib/api'
+import { getData } from '../lib/api'
 import type { ImageInfo } from '../lib/types'
 
 /**
- * The stage 5 fit's overlay images (data/fit/overlays/<name>_<before|after>.png), turned into a layer
- * that can be drawn straight onto the X-ray.
- *
- * What the PNGs hold (overlay_png in src/bones/fit/fit.py): three panels side by side, each the fit's
- * own picture of the X-ray at 2 mm pixels, enlarged 2x:
- *   1. the real X-ray, high-pass filtered so bone edges stand out;
- *   2. the model, simulated as an X-ray from this shot's solved camera, filtered the same way;
- *   3. both together (red real, green simulated), dimmed to 30% outside the area the fit compares.
- * "before" is the average CT-atlas foot placed by the landmarks; "after" is the fitted model.
- *
- * Pixel frame: the canonical stage 1 frame, the same as the X-ray the app shows (left feet mirrored
- * to look like right feet). The fit averages k x k blocks of X-ray pixels from the top-left corner,
- * k = round(2 mm / pixel spacing), dropping any partial block at the right and bottom edges. So fit
- * pixel (i, j) covers X-ray pixels [j*k, (j+1)*k) x [i*k, (i+1)*k).
- *
- * The layer keeps panel 2's bright side (the simulated bones) as green with matching opacity, fainter
- * outside the compared area (found from panel 3's dimming), and leaves everything else clear.
+ * The fit's overlay PNGs (overlay_png in src/bones/fit/fit.py) as a layer to draw over the X-ray.
+ * A PNG is three panels side by side at 2 mm pixels, enlarged 2x: 1, the real X-ray's bone edges;
+ * 2, the model's; 3, both, dimmed to 30% outside the area the fit compares. The layer is panel 2's
+ * bright side in green, fainter outside that area.
  */
 
 /** The fit's pixel size (load_side(side, 2.0) in src/bones/fit/cli.py). */
@@ -35,7 +22,7 @@ export type FitStage = 'before' | 'after'
 export interface OverlayLayer {
   /** The model at the fit's resolution: draw it scaled by `k` onto the X-ray's top-left corner. */
   canvas: HTMLCanvasElement
-  /** X-ray pixels per fit pixel. */
+  /** X-ray pixels per fit pixel: the fit averages k x k blocks from the top-left corner and drops partial ones. */
   k: number
 }
 
@@ -54,9 +41,7 @@ export function loadOverlay(info: ImageInfo, stage: FitStage): Promise<OverlayLa
 }
 
 async function build(info: ImageInfo, stage: FitStage): Promise<OverlayLayer> {
-  const url = apiUrl(`fit/overlays/${encodeURIComponent(info.name)}_${stage}.png`)
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`${stage} overlay for ${info.name}: ${res.status}`)
+  const res = await getData(`fit/overlays/${encodeURIComponent(info.name)}_${stage}.png`)
   const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const { width: pw, height: ph } = bitmap
 

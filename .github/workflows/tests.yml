@@ -1,6 +1,5 @@
 name: tests
 
-# The tests that need no CT scans, atlas or GPU; pytest skips the rest here. Run the full suite on a machine that has them.
 on:
   push:
     branches: [main]

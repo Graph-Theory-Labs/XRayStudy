@@ -2,19 +2,17 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { AnnotatePage } from './annotate/AnnotatePage'
 import { NotesPage } from './notes/NotesPage'
 
-// The 3D page pulls in three.js; load it only when it's opened.
+// These two pull in three.js, so they load when they're opened.
 const ModelPage = lazy(() => import('./model/ModelPage'))
-// Visual Verification: loaded when opened too (its camera views use three.js).
 const VerifyPage = lazy(() => import('./verify/VerifyPage'))
 
 type Tab = 'landmarks' | 'model' | 'verify' | 'notes'
 
+/** The tab in the address. #/verify/<image name> and #/notes/<step> open one X-ray or step in it. */
 function tabFromHash(): Tab {
   const h = window.location.hash
   if (h === '#/model') return 'model'
-  // #/verify/<image name> opens that X-ray in the model-on-each-X-ray check.
   if (h === '#/verify' || h.startsWith('#/verify/')) return 'verify'
-  // #/notes/<step> links straight to a step of the How it works diagram.
   if (h === '#/notes' || h.startsWith('#/notes/')) return 'notes'
   return 'landmarks'
 }

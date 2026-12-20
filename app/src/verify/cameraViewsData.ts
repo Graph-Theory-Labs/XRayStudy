@@ -1,28 +1,12 @@
 /**
- * Where each X-ray was taken from: the subset of data/stage3/geometry.json the "camera views"
- * 3D section draws, already turned into the fitted model's glTF frame.
- *
- * Served at /api/camera-views (dev-server/bonesData.ts) and exported as data/camera-views.json
- * (scripts/export-static.mjs). Plain TypeScript with no imports, so the dev server can load it.
- *
- * Frames:
- * - Stage 3 cameras: camera = R @ leg + t, origin at the X-ray source, z toward the detector,
- *   x and y along the image's columns and rows as seen from the source. Foot views first move
- *   the foot by that shot's foot rotation (flexion, eversion, adduction, a rotation vector in
- *   degrees) about the ankle center; its small shift (+-3 mm) isn't stored, so it is left out.
- * - Body frame: x lateral, y anterior, z up, mm, origin at the top of the talar dome. Left sides
- *   are solved mirrored (as right feet), so x is flipped back here.
- * - glTF, as the fitted <side>_foot.glb: (x, z, -y) / 1000, meters; toes toward -z.
- *
- * Each view's beam is relative to its own body (leg for the ankle views, foot for the foot
- * views), as stage 3 reports its angles; the model shows the two bodies with the ankle at 90
- * degrees, where their frames coincide.
+ * Each X-ray's solved viewing direction from data/stage3/geometry.json, in the fitted model's glTF
+ * frame: (x, z, -y) / 1000 of the body frame, with left feet mirrored back. Each beam is relative to
+ * its own body, the leg for ankle views and the foot for foot views; the model shows the ankle at
+ * 90 degrees, where the two frames coincide.
  */
+import type { Side, Vec3 } from '../lib/types'
 
-export type Vec3 = [number, number, number]
-export type Side = 'left' | 'right'
-
-export interface Angle {
+interface Angle {
   /** Degrees. */
   value: number
   /** One standard deviation, degrees. */
@@ -57,7 +41,6 @@ export interface CameraView {
 }
 
 export interface CameraViews {
-  about: string
   sides: Partial<Record<Side, CameraView[]>>
 }
 
@@ -69,6 +52,11 @@ interface GeomValue {
   sigma: number
   standard?: number
 }
+/**
+ * camera = R_cam_from_leg @ leg + t_mm, origin at the X-ray source, z toward the detector, x and y along
+ * the image's columns and rows. Foot views first turn the foot about the ankle center by
+ * foot_relative_to_leg_deg. Its shift between shots (a few mm) isn't in the file, so it is left out.
+ */
 interface GeomView {
   view_key: string
   body: string
@@ -105,7 +93,7 @@ function rotvec(w: number[]): M3 {
 }
 
 /** The beam direction in the body frame for a foot or ankle view's angle and tilt (bones/stage3/geometry.py). */
-export function bodyBeam(body: string, angleDeg: number, tiltDeg: number): Vec3 {
+function bodyBeam(body: string, angleDeg: number, tiltDeg: number): Vec3 {
   const a = angleDeg * DEG
   const t = tiltDeg * DEG
   return body === 'foot'
@@ -154,12 +142,7 @@ const r2 = (x: number) => Math.round(x * 100) / 100
  */
 export function trimCameraViews(geometry: unknown, ankleCenter: number[], aspects: Record<string, number>): CameraViews {
   const g = geometry as Geometry
-  const out: CameraViews = {
-    about:
-      'Each X-ray’s solved viewing direction (stage 3, from the landmarks), in the fitted model’s glTF frame. ' +
-      'Angles are relative to the leg (ankle views) or the foot (foot views); sigma is one standard deviation.',
-    sides: {},
-  }
+  const out: CameraViews = { sides: {} }
   for (const side of ['left', 'right'] as const) {
     const s = g.sides?.[side]
     if (!s) continue

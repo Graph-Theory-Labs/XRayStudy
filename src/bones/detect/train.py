@@ -44,27 +44,25 @@ def load_synth(recs: list[dict[str, Any]], ids: list[str]) -> dict[str, Any]:
     img = torch.zeros(n, CANVAS, CANVAS, dtype=torch.float16)
     xy = torch.zeros(n, len(ids), 2)
     ok = torch.zeros(n, len(ids), dtype=torch.bool)
-    size = torch.zeros(n, 2)
     for i, r in enumerate(recs):
         if abs(r["pixel_mm"] - PIXEL_MM) > 1e-6:
             raise SystemExit(f"{r['image']} is at {r['pixel_mm']} mm per pixel; the detector needs --pixel-mm {PIXEL_MM}")
         a = tifffile.imread(r["image"])
         oy, ox = (CANVAS - a.shape[0]) // 2, (CANVAS - a.shape[1]) // 2  # centered on the canvas
         img[i, oy : oy + a.shape[0], ox : ox + a.shape[1]] = torch.from_numpy(a)
-        size[i] = torch.tensor([a.shape[1], a.shape[0]])
         for j, pid in enumerate(ids):
             p = r["points"].get(pid)
             if p is not None:
                 xy[i, j] = torch.tensor([p["x"] + ox, p["y"] + oy])
                 ok[i, j] = p["in_field"]
     return {
-        "img": img, "xy": xy, "ok": ok, "size": size,
+        "img": img, "xy": xy, "ok": ok,
         "view": torch.tensor([VIEWS.index(r["view_key"]) for r in recs]),
         "val": torch.tensor([r["case"] in VAL_CASES for r in recs]),
     }
 
 
-def augment(img: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor, size: torch.Tensor, gen: torch.Generator) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+def augment(img: torch.Tensor, xy: torch.Tensor, ok: torch.Tensor, gen: torch.Generator) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """img (B, 1, C, C) attenuation with the film centered, xy (B, L, 2) canvas pixels, ok (B, L)."""
     B, dev = img.shape[0], img.device
     u = lambda lo, hi, *shape: torch.rand(*(shape or (B,)), device=dev, generator=gen) * (hi - lo) + lo
@@ -129,10 +127,10 @@ def predict(model: Detector, attn: torch.Tensor, view: torch.Tensor) -> dict[str
     return {"xy": xy, "spread_px": spread, "peak": peak, "present": present.float().sigmoid()}
 
 
-def load_real(stage1: Path, annotations: Path) -> list[dict[str, Any]]:
-    """The real films shrunk to the detector's pixel size, with the stage 2 marks in the same pixels."""
+def load_real(stage1: Path, annotations: Path | None = None) -> list[dict[str, Any]]:
+    """The real films shrunk to the detector's pixel size, with any stage 2 marks in the same pixels."""
     manifest = json.loads((stage1 / "manifest.json").read_text())
-    ann = json.loads(annotations.read_text())["images"] if annotations.exists() else {}
+    ann = json.loads(annotations.read_text())["images"] if annotations else {}
     out = []
     for rec in manifest["images"]:
         attn = np.nan_to_num(tifffile.imread(stage1 / rec["outputs"]["attenuation"]))
@@ -154,7 +152,7 @@ def load_real(stage1: Path, annotations: Path) -> list[dict[str, Any]]:
 
 @torch.no_grad()
 def score_real(model: Detector, real: list[dict[str, Any]], ids: list[str], device: str) -> list[dict[str, Any]]:
-    """One row per stage 2 mark the detector has a landmark for."""
+    """One row per film and landmark: the prediction and, where there is a stage 2 mark, its distance from it."""
     model.eval()
     attn = torch.tensor(np.stack([r["attn"] for r in real]), device=device)[:, None]
     view = torch.tensor([VIEWS.index(r["view"]) for r in real], device=device)
@@ -174,6 +172,36 @@ def score_real(model: Detector, real: list[dict[str, Any]], ids: list[str], devi
     return rows
 
 
+def grade(sigma_mm: float, approx_mm: float, guess_mm: float) -> str | None:
+    """The stage 2 confidence grade for a spread, or None if it is too wide to use.
+
+    There is no "sure": the blur of the training targets alone gives a spread of about 2.5 mm.
+    """
+    if sigma_mm > guess_mm:
+        return None
+    return "approx" if sigma_mm <= approx_mm else "guess"
+
+
+def usable_marks(
+    rows: list[dict[str, Any]], real: list[dict[str, Any]], catalog: dict[str, Any], approx_mm: float, guess_mm: float
+) -> list[dict[str, Any]]:
+    """Predictions good enough to use as stage 2 marks, with ``x`` and ``y`` in the film's own pixels.
+
+    A prediction is kept when the detector says the landmark is in the picture, the catalog lists it
+    for that view, and its spread earns a grade.
+    """
+    usual = {p["id"]: set(p["views"]) for p in catalog["points"]}
+    films = {r["name"]: r for r in real}
+    out = []
+    for row in rows:
+        conf = grade(row["sigma_mm"], approx_mm, guess_mm)
+        if row["present"] < 0.5 or conf is None or row["view"] not in usual[row["landmark"]]:
+            continue
+        f, (ox, oy) = films[row["image"]]["factor"], films[row["image"]]["offset"]
+        out.append({**row, "x": (row["x"] - ox) * f + (f - 1) / 2, "y": (row["y"] - oy) * f + (f - 1) / 2, "confidence": conf})
+    return out
+
+
 def summarize(rows: list[dict[str, Any]]) -> dict[str, float]:
     e = np.array([r["error_mm"] for r in rows if "error_mm" in r])
     if not len(e):
@@ -191,9 +219,9 @@ def train(data: Path, out: Path, epochs: int, batch: int, lr: float, seed: int, 
     d = load_synth(recs, ids)
     tr, va = (~d["val"]).nonzero()[:, 0], d["val"].nonzero()[:, 0]
     print(f"{len(tr)} training and {len(va)} held-out simulated films, {len(ids)} landmarks (loaded in {time.time() - t0:.0f} s)")
-    # Real films are only a progress check here, so training runs without any.
-    stage1 = Path("data/stage1")
-    real = load_real(stage1, Path("data/stage2/annotations.json")) if (stage1 / "manifest.json").exists() else []
+    # Any real films with marks are scored after each epoch, as a progress check only.
+    stage1, marks = Path("data/stage1"), Path("data/stage2/annotations.json")
+    real = load_real(stage1, marks) if (stage1 / "manifest.json").exists() and marks.exists() else []
     model = Detector(len(ids)).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     steps = epochs * (len(tr) // batch)
@@ -203,15 +231,15 @@ def train(data: Path, out: Path, epochs: int, batch: int, lr: float, seed: int, 
     log = []
 
     def batch_of(idx: torch.Tensor) -> tuple[torch.Tensor, ...]:
-        return d["img"][idx].to(device).float()[:, None], d["xy"][idx].to(device), d["ok"][idx].to(device), d["size"][idx].to(device), d["view"][idx].to(device)
+        return d["img"][idx].to(device).float()[:, None], d["xy"][idx].to(device), d["ok"][idx].to(device), d["view"][idx].to(device)
 
     for epoch in range(epochs):
         model.train()
         perm = tr[torch.randperm(len(tr))]
         run = [0.0, 0.0, 0]
         for b in range(0, len(perm) - batch + 1, batch):
-            img, xy, ok, size, view = batch_of(perm[b : b + batch])
-            img, xy, ok = augment(img, xy, ok, size, gen)
+            img, xy, ok, view = batch_of(perm[b : b + batch])
+            img, xy, ok = augment(img, xy, ok, gen)
             with torch.autocast("cuda"):
                 maps, present = model(prepare(img), view)
             where, there = loss_fn(maps, present, xy, ok)
@@ -227,7 +255,7 @@ def train(data: Path, out: Path, epochs: int, batch: int, lr: float, seed: int, 
         model.eval()
         errs = []
         for b in range(0, len(va), 32):
-            img, xy, ok, _, view = batch_of(va[b : b + 32])
+            img, xy, ok, view = batch_of(va[b : b + 32])
             p = predict(model, img, view)
             errs.append((torch.linalg.norm(p["xy"] - xy, dim=-1) * PIXEL_MM)[ok].cpu())
         e = torch.cat(errs)

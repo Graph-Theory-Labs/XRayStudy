@@ -1,14 +1,11 @@
 /**
- * A small grayscale PNG of one X-ray, for the films in the Visual Verification tab's
- * "Where each X-ray was taken from" view (src/verify/CameraViews.tsx).
- *
- * Made from the canonical 12-bit pixels and pixel labels the app already serves: box-averaged
- * down to `longSide` pixels, windowed as the Landmarks tab's auto contrast does (0.5-99.5% of
- * the usable pixels; MONOCHROME1, so low values are bone, shown white), unusable areas dimmed,
- * and flipped back if stage 1 mirrored it, so it shows the X-ray the way it was taken.
+ * A small grayscale PNG of one X-ray for the films in src/verify/CameraViews.tsx: box-averaged down to
+ * `longSide` pixels, contrast as on the Landmarks tab (low values are bone, shown white), unusable areas
+ * dimmed, and shown the way it was taken, not mirrored.
  */
 import zlib from 'node:zlib'
 import { fromArrayBuffer } from 'geotiff'
+import { autoWindow } from '../src/lib/autoWindow.ts'
 
 export async function xrayThumbnailPng(rawTiff: Buffer, labelsPng: Buffer, mirrored: boolean, longSide = 256): Promise<Buffer> {
   const ab = rawTiff.buffer.slice(rawTiff.byteOffset, rawTiff.byteOffset + rawTiff.byteLength) as ArrayBuffer
@@ -19,21 +16,7 @@ export async function xrayThumbnailPng(rawTiff: Buffer, labelsPng: Buffer, mirro
   const labels = decodeGrayPng(labelsPng)
   if (labels.width !== w || labels.height !== h) throw new Error('labels and image differ in size')
 
-  // Window: 0.5-99.5% of the usable pixels.
-  const hist = new Uint32Array(4096)
-  let n = 0
-  for (let i = 0; i < w * h; i += 3) {
-    if (labels.data[i] === 0) continue
-    hist[band[i] & 4095]++
-    n++
-  }
-  const pick = (q: number) => {
-    let acc = 0
-    for (let v = 0; v < 4096; v++) if ((acc += hist[v]) >= q * n) return v
-    return 4095
-  }
-  const lo = pick(0.005)
-  const hi = pick(0.995)
+  const [lo, hi] = autoWindow(band, labels.data)
   const span = Math.max(1, hi - lo)
 
   // Box-average down.

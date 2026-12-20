@@ -5,6 +5,7 @@ import pytest
 import torch
 from scipy.spatial.transform import Rotation
 
+from bones.align import similarity
 from bones.fit.fit import DEVICE, blur, highpass, ncc, _gauss_kernel
 from bones.fit.render import AtlasBone, axis_angle, bone_to_grid, grid_to_body
 
@@ -61,7 +62,6 @@ def test_rendering_a_bone_gives_plausible_attenuation():
     b = bones["talus"]
     # Camera 900 mm above the talus, looking straight down its z axis.
     r_cam = torch.tensor([[1.0, 0, 0], [0, -1.0, 0], [0, 0, -1.0]], device="cuda")
-    t_cam = -r_cam @ (b.center + torch.tensor([0, 0, 900.0], device="cuda"))
     t_cam = torch.tensor([0.0, 0.0, 900.0], device="cuda") - r_cam @ b.center
     rays = torch.tensor([[0.0, 0.0, 1.0], [0.2, 0.2, 1.0]], device="cuda")
     eye = torch.eye(3, device="cuda")
@@ -87,9 +87,7 @@ def test_glb_export_keeps_vertex_colors(tmp_path):
     assert tuple(mesh.visual.vertex_colors[0][:3]) == (255, 70, 60)
 
 
-def test_ct_talus_similarity_recovers_scale_rotation_shift():
-    from bones.fit.ct_talus import similarity
-
+def test_similarity_recovers_scale_rotation_shift():
     rng = np.random.default_rng(1)
     a = rng.normal(size=(500, 3)) * [20, 12, 8]
     R = Rotation.from_euler("xyz", [30, -50, 80], degrees=True).as_matrix()
@@ -97,8 +95,6 @@ def test_ct_talus_similarity_recovers_scale_rotation_shift():
     s, R2, t = similarity(a, b)
     assert s == pytest.approx(1.07, abs=1e-9)
     assert np.allclose(R2, R, atol=1e-9) and np.allclose(t, [5.0, -3.0, 40.0], atol=1e-9)
-    s1, _, _ = similarity(a, b, scale=False)
-    assert s1 == 1.0
 
 
 def test_ct_talus_align_finds_the_pose_from_a_bad_start():
@@ -144,10 +140,43 @@ def test_shape_modes_do_not_change_bone_volume():
     base = vol(bone.sdf(None))
     c = torch.tensor([1.0, 1.0], requires_grad=True)
     out = bone.sdf(c)
-    assert abs(vol(out) - base) / base < 0.04  # about 1% in length; unheld, this mode adds over 50%
+    assert vol(bone.sdf_mean + torch.tensordot(c.detach() * bone.mode_std, bone.modes, dims=1)) > 1.2 * base  # the modes alone would grow it
+    assert abs(vol(out) - base) / base < 0.04  # about 1% in length
     span = lambda s: [float((s < 0).any(dim=tuple(d for d in range(3) if d != ax)).sum()) for ax in range(3)]
     assert span(out)[0] < span(out)[1]  # still squashed: shape is kept
     out.sum().backward()
     assert torch.isfinite(c.grad).all()
-    bone.keep_volume = False
-    assert vol(bone.sdf(c.detach())) > 1.2 * base  # without keep_volume the bone grows
+
+
+def test_triangulate_finds_where_rays_meet_and_trusts_the_heavier_ones():
+    from bones.fit.fractures import triangulate
+
+    p = np.array([12.0, -30.0, 5.0])
+    sources = np.array([[0.0, 0.0, 900.0], [900.0, 0.0, 100.0], [-600.0, 0.0, 700.0]])
+    rays = [(o, (p - o) / np.linalg.norm(p - o), 1.0) for o in sources]
+    found, miss = triangulate(rays)
+    assert np.allclose(found, p) and np.allclose(miss, 0, atol=1e-9)
+    # Two parallel-plane rays 4 mm apart along y: the point sits nearer the heavier one.
+    apart = [(np.array([0.0, 0.0, 0.0]), np.array([1.0, 0.0, 0.0]), 3.0), (np.array([0.0, 4.0, 0.0]), np.array([0.0, 0.0, 1.0]), 1.0)]
+    found, miss = triangulate(apart)
+    assert np.allclose(found, [0, 1, 0]) and np.allclose(miss, [1, 3])
+
+
+def test_marks_are_read_at_the_films_own_pixel_size():
+    from types import SimpleNamespace
+
+    from bones.fit.fractures import ray_in_foot
+
+    def state(film_pixel_mm: float) -> SimpleNamespace:
+        view = SimpleNamespace(name="film", sid=1000.0, principal=np.array([100.0, 120.0]), film_pixel_mm=film_pixel_mm,
+                               r_cam_leg=np.diag([1.0, -1.0, -1.0]), t_cam=np.array([0.0, 0.0, 950.0]))
+        zero = torch.zeros(3, device=DEVICE)
+        params = {"cam_rot:0": zero, "cam_trans:0": zero, "cam_depth:0": zero[:1], "foot_rot:0": zero, "foot_trans:0": zero}
+        return SimpleNamespace(views=[SimpleNamespace(view=view)], params=params, side=SimpleNamespace(ankle_center=np.zeros(3)))
+
+    target = np.array([10.0, 20.0, 5.0])  # foot frame
+    cam = np.diag([1.0, -1.0, -1.0]) @ target + [0, 0, 950.0]
+    mm = 1000.0 * cam[:2] / cam[2] + [100.0, 120.0]  # where it lands on the detector
+    for spacing in (0.15, 0.2):
+        o, d = ray_in_foot(state(spacing), "film", mm / spacing)
+        assert np.linalg.norm(np.cross(d, target - o)) < 1e-2

@@ -115,14 +115,12 @@ button.link { border: none; background: none; padding: 2px 0; text-align: left; 
 @media (hover: hover) { button.link:hover { color: var(--accent); } }
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .segmented button { border: none; border-radius: 0; }
-.canvas-wrap.three canvas { cursor: grab; }
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
 .overlay.error { color: var(--bad); padding: 20px; text-align: center; }
 .hover-tag { position: absolute; left: 12px; top: 12px; background: rgba(15, 18, 22, 0.85); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; pointer-events: none; }
 .info-panel dl { margin: 0; }
 .info-panel dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 12px; }
 .info-panel dd { margin: 3px 0 0; }
-.about p { margin: 0 0 10px; }
 .attribution { margin-top: auto; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
 .frac-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; margin-left: 6px; vertical-align: middle; }
 .frac-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
@@ -169,8 +167,6 @@ button.link { border: none; background: none; padding: 2px 0; text-align: left; 
   scroll-margin: 16px;
 }
 .flow-box p { margin: 6px 0 0; }
-.flow-box ul { margin: 6px 0 0; padding-left: 16px; }
-.flow-box li { margin-top: 4px; }
 .flow-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .flow-head b { font-size: 14px; }
 .flow-badge {

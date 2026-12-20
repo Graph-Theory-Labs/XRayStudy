@@ -24,6 +24,7 @@ DEG = np.pi / 180.0
 
 
 def rot(rotvec: np.ndarray) -> np.ndarray:
+    """Rotation matrix from a rotation vector, or one matrix per row."""
     return Rotation.from_rotvec(rotvec).as_matrix()
 
 
@@ -81,8 +82,8 @@ def leg_angles(d: np.ndarray) -> tuple[float, float]:
     return float(np.arctan2(-d[0], -d[1]) / DEG), float(np.arcsin(np.clip(d[2], -1, 1)) / DEG)
 
 
-# Standard positioning for each view, used as the prior and the starting point.
-# (body, angle, tilt, down-the-image direction, prior sigma of the beam direction, prior sigma of in-plane roll)
+# Standard positioning for each view, used as the prior and the starting point. Angles are in degrees, ``down`` is the
+# body direction that points down the image, and ``sigma_dir`` is the prior sigma of the beam direction.
 NOMINAL_VIEWS: dict[str, dict] = {
     "foot-ap": {"body": "foot", "angle": 0.0, "tilt": 5.0, "down": (0, -1, 0), "sigma_dir": 8.0},
     "foot-oblique": {"body": "foot", "angle": 35.0, "tilt": 5.0, "down": (0, -1, 0), "sigma_dir": 12.0},

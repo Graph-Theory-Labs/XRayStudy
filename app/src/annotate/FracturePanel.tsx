@@ -8,8 +8,6 @@ interface Props {
   images: ImageInfo[]
   info: ImageInfo
   selectedId: string | null
-  /** Short name of an X-ray, as in the image list. */
-  viewName: (im: ImageInfo) => string
   /** The show/hide switch, where the layout puts it here (phones). */
   toggle?: ReactNode
   onShow: (id: string) => void
@@ -27,7 +25,7 @@ export function FracturePanel(p: Props) {
       {p.sites.map((f) => {
         const sel = f.id === p.selectedId
         const here = !!shapeOf(f.views[p.info.name], p.info.spacingMm)
-        const { seen, possible } = seenOn(f, p.images, p.viewName)
+        const { seen, possible } = seenOn(f, p.images)
         return (
           <div key={f.id} className={`frac-item ${sel ? 'selected' : ''}`}>
             <button className="frac-row" onClick={() => p.onShow(f.id)}>

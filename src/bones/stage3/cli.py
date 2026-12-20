@@ -143,7 +143,7 @@ def solve_side(prob: Problem, mc_n: int, starts: int) -> dict[str, Any]:
 
 def cmd_solve(args) -> None:
     if not args.landmarks.exists():
-        sys.exit(f"No landmarks at {args.landmarks}. Mark them in the app and run bones-stage2 first.")
+        sys.exit(f"No landmarks at {args.landmarks}. Run bones-stage2 first.")
     lm = json.loads(args.landmarks.read_text())
     manifest = json.loads((args.stage1 / "manifest.json").read_text())
     catalog = json.loads(args.catalog.read_text())

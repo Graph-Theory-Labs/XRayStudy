@@ -1,6 +1,6 @@
 {
  "about": "Average 3D layout of the catalog landmarks, measured from 60 feet in 30 cadaver CT scans (BoneHub/vsd-feet-seg, CC BY-NC-SA 4.0; Fischer 2023). Left feet mirrored to right. Same frames and format as catalog/foot_template.json. 'spread_mm' is the standard deviation between people per axis. Sesamoids are not in the CT labels: they are placed from the 1st metatarsal head using the hand-made template's offsets.",
- "frame": "x lateral, y anterior, z superior; origin at the top of the talar dome; leg landmarks in the leg frame (tibia axis up), foot landmarks in the foot frame (plantar plane flat), which coincide with the ankle at 90 degrees",
+ "frame": "x lateral, y anterior, z superior; origin at the top of the talar dome; leg landmarks in the leg frame (z normal to the tibia's ankle joint surface), foot landmarks in the foot frame (plantar plane flat), which coincide with the ankle at 90 degrees",
  "units": "mm",
  "source_feet": 60,
  "ankle_center": [

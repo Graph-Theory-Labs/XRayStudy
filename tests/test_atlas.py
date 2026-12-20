@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
-from bones.atlas.build import icp
+from bones.align import icp
 from bones.atlas.export import TO_GLTF
 from bones.atlas.feet import DATASET, _plane_normal
 from bones.atlas.template import build_template
@@ -20,8 +20,8 @@ def test_icp_recovers_rigid_motion():
     a = 0.15
     r = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
     src = (dst - [2, -1, 3]) @ r  # dst = r @ src + t
-    r_est, t_est, rms = icp(src, cKDTree(dst), dst)
-    assert rms < 1e-6
+    s, r_est, t_est, d = icp(src, dst, cKDTree(dst), np.eye(3), dst.mean(0) - src.mean(0), iters=40)
+    assert s == 1.0 and d.max() < 1e-6
     assert np.allclose(src @ r_est.T + t_est, dst, atol=1e-6)
 
 

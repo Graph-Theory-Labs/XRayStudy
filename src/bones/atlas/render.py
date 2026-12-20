@@ -23,7 +23,7 @@ def render(
     meshes: list[tuple[np.ndarray, np.ndarray, tuple[int, int, int]]],
     view: np.ndarray,
     size: int = 900,
-    points: list[tuple[np.ndarray, tuple[int, int, int], str]] | None = None,
+    points: list[tuple[np.ndarray, tuple[int, int, int]]] | None = None,
     bounds: tuple[np.ndarray, np.ndarray] | None = None,
     margin: float = 0.06,
 ) -> Image.Image:
@@ -52,23 +52,8 @@ def render(
     d = ImageDraw.Draw(im)
     for i in order:
         d.polygon([tuple(p) for p in xy[i]], fill=tuple(int(c) for c in col[i]))
-    for p, color, label in points or []:
+    for p, color in points or []:
         q = (np.asarray(p) @ view.T)[:2]
         sx, sy = (q - off) * scale + size / 2
         d.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], outline=color, width=2)
-        if label:
-            d.text((sx + 6, sy - 6), label, fill=color)
     return im
-
-
-def sheet(images: list[Image.Image], labels: list[str], cols: int = 2) -> Image.Image:
-    w = max(i.width for i in images)
-    h = max(i.height for i in images)
-    rows = (len(images) + cols - 1) // cols
-    out = Image.new("RGB", (cols * w, rows * (h + 20)), (10, 10, 12))
-    d = ImageDraw.Draw(out)
-    for k, (im, lab) in enumerate(zip(images, labels)):
-        x, y = (k % cols) * w, (k // cols) * (h + 20)
-        out.paste(im, (x, y + 20))
-        d.text((x + 6, y + 4), lab, fill=(230, 230, 230))
-    return out

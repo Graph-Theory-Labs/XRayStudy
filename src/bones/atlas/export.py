@@ -10,17 +10,19 @@ import trimesh
 
 from bones.atlas.build import mean_mesh
 from bones.atlas.feet import BONES, LEG_BONES
-from bones.atlas.render import VIEWS, render, sheet
+from bones.atlas.render import VIEWS, render
+from bones.sheets import grid
 
 # Body frame (x lateral, y anterior, z up, mm) -> glTF (y up, toes toward -z, meters).
 TO_GLTF = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float) * 0.001
 BONE_COLOR = (226, 219, 200)
 LEG_COLOR = (214, 186, 150)
+SHEET = {"cols": 2, "header": 20, "background": (10, 10, 12)}
 
 
 def mean_foot_meshes(bones_dir: Path) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     # Step 2 on the 0.6 mm grid: about 1.2 mm detail, a quarter of the triangles.
-    return {b: mean_mesh(bones_dir / f"{b}.npz", step=2) for b in BONES if (bones_dir / f"{b}.npz").exists()}
+    return {b: mean_mesh(bones_dir / f"{b}.npz", step=2) for b in BONES}
 
 
 def export_glb(
@@ -54,19 +56,16 @@ def preview(meshes: dict[str, tuple[np.ndarray, np.ndarray]], template: dict | N
     items = [(v, f, LEG_COLOR if b in LEG_BONES else BONE_COLOR) for b, (v, f) in meshes.items()]
     pts = []
     if template:
-        pts = [(np.array(p), (255, 90, 80), "") for p in template["points"].values()]
+        pts = [(np.array(p), (255, 90, 80)) for p in template["points"].values()]
     ims = [render(items, VIEWS[v], 760, pts) for v in ("from_inside", "from_above", "from_outside", "from_front")]
-    sheet(ims, ["from the inner side", "from above", "from the outer side", "from the front"], cols=2).save(path)
+    grid(ims, ["from the inner side", "from above", "from the outer side", "from the front"], cell=ims[0].size, **SHEET).save(path)
 
 
 def modes_preview(bones_dir: Path, bone: str, path: Path, n_modes: int = 3) -> None:
     ims, labels = [], []
     view = VIEWS["from_inside"] if bone not in ("mt1", "mt2", "mt3", "mt4", "mt5") else VIEWS["from_above"]
     base_v, _ = mean_mesh(bones_dir / f"{bone}.npz")
-    bounds = None
-    lo = (base_v @ view.T).min(0) - 12
-    hi = (base_v @ view.T).max(0) + 12
-    bounds = (lo, hi)
+    bounds = ((base_v @ view.T).min(0) - 12, (base_v @ view.T).max(0) + 12)
     for m in range(n_modes):
         for s in (-2.0, 2.0):
             c = np.zeros(m + 1)
@@ -74,7 +73,7 @@ def modes_preview(bones_dir: Path, bone: str, path: Path, n_modes: int = 3) -> N
             v, f = mean_mesh(bones_dir / f"{bone}.npz", c)
             ims.append(render([(v, f, BONE_COLOR)], view, 420, bounds=bounds))
             labels.append(f"{bone} mode {m + 1}: {s:+.0f} sd")
-    sheet(ims, labels, cols=2).save(path)
+    grid(ims, labels, cell=ims[0].size, **SHEET).save(path)
 
 
 def write_all(atlas: Path, template_path: Path | None = None) -> dict:

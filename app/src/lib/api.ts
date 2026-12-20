@@ -13,18 +13,34 @@ import type { AnnotationsDoc, Catalog, ImageInfo, RawImage } from './types'
 export const apiUrl = (route: string): string =>
   import.meta.env.MODE === 'static' ? `${import.meta.env.BASE_URL}data/${dataFile(route)}` : `/api/${route}`
 
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`${url}: ${res.status} ${await res.text()}`)
-  return (await res.json()) as T
+/** Carries the response, as the errors of three's loaders do, so loadMessage() can read the status of either. */
+class HttpError extends Error {
+  readonly response: Response
+  constructor(message: string, response: Response) {
+    super(message)
+    this.response = response
+  }
 }
 
-export const fetchCatalog = () => getJson<Catalog>(apiUrl('catalog'))
-export const fetchImages = () => getJson<ImageInfo[]>(apiUrl('images'))
-/** Stage 2 landmarks. Read-only: the server refuses writes. */
-export const fetchAnnotations = () => getJson<AnnotationsDoc>(apiUrl('annotations'))
-/** Where each fracture shows on the X-rays (the trimmed subset in src/lib/fractureSites.ts). */
-export const fetchFractureSites = () => getJson<FractureSites>(apiUrl('fracture-sites'))
+export async function getData(route: string): Promise<Response> {
+  const url = apiUrl(route)
+  const res = await fetch(url)
+  if (!res.ok) throw new HttpError(`${url}: ${res.status}`, res)
+  return res
+}
+
+export const getJson = async <T>(route: string) => (await (await getData(route)).json()) as T
+
+/** What to show when a load fails: `missing` if the data doesn't exist yet (a 404), otherwise the error. */
+export function loadMessage(error: unknown, missing: string): string {
+  if ((error as { response?: Response } | null)?.response?.status === 404) return missing
+  return `Couldn't load the data: ${error instanceof Error ? error.message : String(error)}`
+}
+
+export const fetchCatalog = () => getJson<Catalog>('catalog')
+export const fetchImages = () => getJson<ImageInfo[]>('images')
+export const fetchAnnotations = () => getJson<AnnotationsDoc>('annotations')
+export const fetchFractureSites = () => getJson<FractureSites>('fracture-sites')
 
 const cache = new Map<string, Promise<RawImage>>()
 // Each decoded X-ray takes ~15-20 MB. Phones keep only the last few so iOS Safari doesn't run out of
@@ -41,14 +57,8 @@ export function loadImage(name: string): Promise<RawImage> {
   } else {
     p = (async () => {
       const [tiffBuf, labelBlob] = await Promise.all([
-        fetch(apiUrl(`image/${encodeURIComponent(name)}/raw`)).then((r) => {
-          if (!r.ok) throw new Error(`raw ${name}: ${r.status}`)
-          return r.arrayBuffer()
-        }),
-        fetch(apiUrl(`image/${encodeURIComponent(name)}/labels`)).then((r) => {
-          if (!r.ok) throw new Error(`labels ${name}: ${r.status}`)
-          return r.blob()
-        }),
+        getData(`image/${encodeURIComponent(name)}/raw`).then((r) => r.arrayBuffer()),
+        getData(`image/${encodeURIComponent(name)}/labels`).then((r) => r.blob()),
       ])
       const tiff = await fromArrayBuffer(tiffBuf)
       const img = await tiff.getImage()

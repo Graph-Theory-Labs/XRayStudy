@@ -21,12 +21,15 @@ import tifffile
 import torch
 from PIL import Image, ImageDraw
 
-from bones.atlas import feet as F
+from bones.atlas import feet
+from bones.sheets import stack, strip
+from bones.stage3.geometry import NOMINAL_VIEWS
 from bones.synth import generate as G
 from bones.synth import pose as P
 from bones.synth.volume import EXCLUDED_CASES, load_feet
 
 CATALOG = Path("catalog/landmarks.json")
+COMPARE_PIXEL_MM = 0.45
 LICENSE = "Derived from BoneHub/vsd-feet-seg (doi:10.57967/hf/10470; Fischer 2023, Scientific Data 10:763). CC BY-NC-SA 4.0."
 
 
@@ -39,11 +42,11 @@ def cmd_generate(args) -> None:
     (out / "previews").mkdir(exist_ok=True)
     records = []
     t_start = time.time()
-    for case in args.cases or [c for c in F.cases() if c not in EXCLUDED_CASES]:
+    for case in args.cases or [c for c in feet.cases() if c not in EXCLUDED_CASES]:
         t0 = time.time()
-        feet = load_feet(case)
-        print(f"{case}: {len(feet)} feet isolated in {time.time() - t0:.0f} s")
-        for fv in feet:
+        volumes = load_feet(case)
+        print(f"{case}: {len(volumes)} feet isolated in {time.time() - t0:.0f} s")
+        for fv in volumes:
             rng = np.random.default_rng([args.seed, int(case), fv.foot.side == "left"])
             src = G.to_source(fv, device)
             for i in range(args.per_foot):
@@ -51,7 +54,7 @@ def cmd_generate(args) -> None:
                 if args.scan_posture:
                     (vol, pfv), turn = G.scan_posture(src), 0.0
                 else:
-                    vol, pfv, turn = G.posed(src, rng.normal(*G.FLEXION_DEG[G.g.NOMINAL_VIEWS[key]["body"]]))
+                    vol, pfv, turn = G.posed(src, rng.normal(*G.FLEXION_DEG[NOMINAL_VIEWS[key]["body"]]))
                 view = G.sample_view(pfv, key, groups, rng, args.pixel_mm)
                 attn, beam = G.render_view(vol, pfv, view, rng)
                 attn = attn.cpu().numpy()
@@ -62,7 +65,7 @@ def cmd_generate(args) -> None:
                     draw_marks(G.display(attn), lab).save(out / "previews" / f"{name}.jpg", quality=88)
                 records.append({
                     "name": name, "case": fv.foot.case, "side": fv.foot.side, "mirrored": fv.foot.side == "left",
-                    "missing_bones": [b for b in F.BONES if b not in fv.foot.bones],
+                    "missing_bones": [b for b in feet.BONES if b not in fv.foot.bones],
                     "view_key": key, "image": f"images/{name}.attn.tif", "rows": view.shape[0], "cols": view.shape[1],
                     "pixel_mm": view.pixel_mm, "sid_mm": G.SID_MM, "principal_point_mm": view.principal_mm.round(3).tolist(),
                     "cam_from_world": view.cam_from_world.round(6).tolist(),
@@ -97,15 +100,14 @@ def cmd_compare(args) -> None:
     meta = json.loads((synth / "labels.json").read_text())
     manifest = json.loads(Path("data/stage1/manifest.json").read_text())
     ann = json.loads(Path("data/stage2/annotations.json").read_text())["images"]
-    tile_h, rows_out = 520, []
-    stats = []
+    strips, stats = [], []
     for key in G.VIEW_KEYS:
         tiles = []
         for rec in manifest["images"]:
             if rec["exam"]["side"] != args.side or f"{rec['exam']['part']}-{rec['view']['code']}" != key:
                 continue
             attn = tifffile.imread(Path("data/stage1") / rec["outputs"]["attenuation"])
-            f = 3  # 0.15 mm -> 0.45 mm
+            f = max(1, round(COMPARE_PIXEL_MM / rec["geometry"]["imager_pixel_spacing_mm"][0]))
             small = np.nan_to_num(attn)[: attn.shape[0] // f * f, : attn.shape[1] // f * f].reshape(attn.shape[0] // f, f, attn.shape[1] // f, f).mean((1, 3))
             marks = ann.get(rec["name"], {"points": {}, "lines": {}})
             lab = {
@@ -119,21 +121,9 @@ def cmd_compare(args) -> None:
             a = tifffile.imread(synth / r["image"]).astype(np.float32)
             tiles.append((f"{r['case']} {r['side'][0]} gain {r['bone_gain']:.1f}", draw_marks(G.display(a, sharpen=args.sharpen), r)))
             stats.append((key, "synth", a))
-        row = Image.new("RGB", (sum(int(t.width * tile_h / t.height) + 6 for _, t in tiles), tile_h + 22), (25, 25, 25))
-        x = 0
-        for label, t in tiles:
-            t = t.resize((int(t.width * tile_h / t.height), tile_h), Image.Resampling.LANCZOS)
-            row.paste(t, (x, 22))
-            ImageDraw.Draw(row).text((x + 4, 4), label, fill=(230, 230, 230))
-            x += t.width + 6
-        rows_out.append(row)
-    sheet = Image.new("RGB", (max(r.width for r in rows_out), sum(r.height for r in rows_out)), (25, 25, 25))
-    y = 0
-    for r in rows_out:
-        sheet.paste(r, (0, y))
-        y += r.height
+        strips.append(strip([t for _, t in tiles], 520, [label for label, _ in tiles], header=22, gap=6, resample=Image.Resampling.LANCZOS))
     dest = Path(args.out or synth / "compare.jpg")
-    sheet.save(dest, quality=88)
+    stack(strips).save(dest, quality=88)
     print(f"Wrote {dest}")
     print("Attenuation through the anatomy (nepers): median / 99th percentile")
     for key in G.VIEW_KEYS:
@@ -151,7 +141,7 @@ def main() -> None:
     p.add_argument("--out", default="data/synth/v0")
     p.add_argument("--cases", nargs="*", help="case numbers such as 001 (default: all but the excluded 025)")
     p.add_argument("--per-foot", type=int, default=12, help="images per foot, cycling through the six views")
-    p.add_argument("--pixel-mm", type=float, default=0.45, help="pixel size (the real films are 0.15)")
+    p.add_argument("--pixel-mm", type=float, default=0.45, help="pixel size in mm")
     p.add_argument("--previews", type=int, default=6, help="marked preview pictures to save per foot")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--scan-posture", action="store_true", help="leave each foot as it was scanned (pointed) instead of bending the ankle")

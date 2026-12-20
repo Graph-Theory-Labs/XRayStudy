@@ -20,12 +20,11 @@ class Marker:
     bbox_px: tuple[int, int, int, int]  # x0, y0, x1, y1 (x1, y1 exclusive)
     centroid_px: tuple[float, float]
     area_px: int
-    euler_number: int
 
 
-def classify_letter(component: np.ndarray) -> tuple[str, int]:
+def classify_letter(component: np.ndarray) -> str:
     euler = int(regionprops(component.astype(np.uint8))[0].euler_number)
-    return {0: "R", 1: "L"}.get(euler, "?"), euler
+    return {0: "R", 1: "L"}.get(euler, "?")
 
 
 def detect_markers(a: np.ndarray, min_area: int = 200, max_area: int = 20000) -> tuple[list[Marker], np.ndarray]:
@@ -39,15 +38,13 @@ def detect_markers(a: np.ndarray, min_area: int = 200, max_area: int = 20000) ->
         hgt, wid = comp.shape
         if not (min_area <= area <= max_area) or max(hgt, wid) > 400 or min(hgt, wid) < 10:
             continue
-        letter, euler = classify_letter(comp)
         cy, cx = ndi.center_of_mass(comp)
         markers.append(
             Marker(
-                letter=letter,
+                letter=classify_letter(comp),
                 bbox_px=(sl[1].start, sl[0].start, sl[1].stop, sl[0].stop),
                 centroid_px=(float(cx + sl[1].start), float(cy + sl[0].start)),
                 area_px=area,
-                euler_number=euler,
             )
         )
         mask[sl] |= comp

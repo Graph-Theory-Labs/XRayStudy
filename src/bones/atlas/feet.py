@@ -10,8 +10,9 @@ top of the talar dome):
   * foot frame: y runs from the calcaneus centroid to the 2nd metatarsal head, projected onto
     the plantar plane (through the bottoms of the 1st and 5th metatarsal heads and of the heel);
     z is that plane's normal, pointing up; x = y cross z points laterally.
-  * leg frame: z is the tibia's long axis pointing up; x is the foot's x projected
-    perpendicular to it, so with the ankle at 90 degrees the two frames coincide.
+  * leg frame: z is the normal of the tibia's ankle joint surface (the plafond), pointing up; x is the
+    line between the ankle-bone tips, made perpendicular to z and turned by the average angle between
+    that line and the foot's x. So on average the two frames coincide with the ankle at 90 degrees.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from typing import Any
 import nibabel as nib
 import numpy as np
 from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 
 DATASET = Path("data/ct/vsd-feet-seg/feet_ct")
@@ -171,8 +173,6 @@ def compute_frames(foot: Foot) -> None:
     # Leg "up": the normal of the tibia's ankle joint surface (plafond). The scans show only
     # about 60 mm of shaft, too little for a reliable shaft axis; the plafond is a well-defined
     # anatomical plane, and the average shaft direction in this frame is stored in the template.
-    from scipy.spatial import cKDTree
-
     z_leg = _axis(tib)
     if (tib.mean(0) - talus.mean(0)) @ z_leg < 0:
         z_leg = -z_leg
@@ -228,15 +228,11 @@ def compute_frames(foot: Foot) -> None:
     foot.r_leg = np.stack([x_l, np.cross(z_leg, x_l), z_leg])
     # Leg origin: just below the center of the tibia's ankle joint surface (a tibia-fixed point
     # that sits on the top of the talar dome when the ankle is at 90 degrees).
-    from scipy.spatial import cKDTree
-
-    tree = cKDTree(talus)
-    near = tree.query(tib, distance_upper_bound=4.0)[0] < 4.0
     above = (tib - med) @ z_leg > 8.0
-    plafond = tib[near & above]
+    plafond = tib[near_talus & above]
     if len(plafond) >= 10:
         c = plafond.mean(0)
-        gap = tree.query(c)[0]
+        gap = talus_tree.query(c)[0]
         foot.origin_leg = c - gap * z_leg
     else:
         foot.origin_leg = foot.origin_foot.copy()
@@ -274,13 +270,10 @@ def _neck(fwd: np.ndarray, up: np.ndarray, bin_mm: float = 1.0) -> float | None:
 def dome_top(foot: Foot) -> np.ndarray:
     """Top of the talar dome, a talus surface point in world mm.
 
-    Across the dome it is halfway between the dome's two edges, measured along the ankle's hinge
-    (the line through the ankle-bone tips). "Up" is square to that hinge and to the foot's long
-    axis. So only the talus and the leg bones decide where across the dome the point sits:
-    turning the heel and forefoot under the talus, as the cadaver feet are, doesn't slide it
-    onto one edge, as it would the highest point above the sole. Front to back it is the center of the
-    highest part of the dome, behind the dip of the talar neck, so a talus whose head rises nearly
-    as high as the dome doesn't pull it forward.
+    Across the dome it is halfway between the two edges, measured along the ankle's hinge, so it
+    barely moves when the heel and forefoot turn under the talus. Front to back it is the center of
+    the highest part behind the dip of the talar neck, so a high talar head doesn't pull it forward.
+    "Up" is square to the hinge and to the foot's long axis.
     """
     ta = foot.bones["talus"].verts
     a = ankle_hinge(foot)
@@ -332,8 +325,6 @@ def landmarks(foot: Foot) -> dict[str, Any]:
     out["lat_malleolus_tip"] = fib[np.argmin(fib[:, 2])]
     # Plafond: downward-facing tibia surface over the talus, away from the medial malleolus.
     talus_leg = foot.to_leg(b["talus"].verts)
-    from scipy.spatial import cKDTree
-
     near = cKDTree(talus_leg).query(tib, distance_upper_bound=4.0)[0] < 4.0
     above = tib[:, 2] > out["med_malleolus_tip"][2] + 8
     plafond = tib[near & above]

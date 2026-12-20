@@ -18,7 +18,7 @@ import nibabel as nib
 import numpy as np
 from scipy import ndimage as ndi
 
-from bones.atlas import feet as F
+from bones.atlas import feet
 from bones.synth.pose import Widening, blend_weights
 
 TISSUE_HU = -500.0  # above this is skin, fat, muscle or bone
@@ -36,7 +36,7 @@ EXCLUDED_CASES = ("025",)
 
 @dataclass
 class FootVolume:
-    foot: F.Foot  # frames (bone surfaces included)
+    foot: feet.Foot  # frames (bone surfaces included)
     landmarks: dict[str, Any]  # as bones.atlas.feet.landmarks
     dens: np.ndarray  # float32 crop, Hounsfield units + 1000 (0 = air)
     blend: np.ndarray  # float32 crop: 0 = moves with the leg .. 1 = moves with the foot
@@ -163,10 +163,10 @@ def support(ct: np.ndarray, bone: np.ndarray, near: np.ndarray) -> np.ndarray:
 
 
 def load_feet(case: str) -> list[FootVolume]:
-    ids = F.label_ids()
-    lab_img = nib.load(F.DATASET / "labelsTr" / f"{case}.nii.gz")
+    ids = feet.label_ids()
+    lab_img = nib.load(feet.DATASET / "labelsTr" / f"{case}.nii.gz")
     lab = np.asarray(lab_img.dataobj).astype(np.uint8)
-    ct = np.asarray(nib.load(F.DATASET / "imagesTr" / f"{case}_0000.nii.gz").dataobj).astype(np.float32)
+    ct = np.asarray(nib.load(feet.DATASET / "imagesTr" / f"{case}_0000.nii.gz").dataobj).astype(np.float32)
     zooms = np.asarray(lab_img.header.get_zooms()[:3], float)
     side_of = np.zeros(256, np.uint8)
     for name, lid in ids.items():
@@ -174,7 +174,7 @@ def load_feet(case: str) -> list[FootVolume]:
     side_map = side_of[lab]
 
     out = []
-    for foot in F.load_case(case, ids):
+    for foot in feet.load_case(case, ids):
         code = 1 if foot.side == "left" else 2
         own, other = side_map == code, side_map == 3 - code
         if not own.any():
@@ -183,13 +183,13 @@ def load_feet(case: str) -> list[FootVolume]:
         box = ndi.find_objects(keep.astype(np.uint8))[0]
         box = tuple(slice(max(s.start - MARGIN_VOX, 0), min(s.stop + MARGIN_VOX, n)) for s, n in zip(box, ct.shape))
         dens = np.where(keep[box], np.clip(ct[box] + 1000.0, 0, None), 0).astype(np.float32)
-        leg = np.isin(lab[box], [ids[f"{F.BONES[b]}_{foot.side[0].upper()}"] for b in F.LEG_BONES])
+        leg = np.isin(lab[box], [ids[f"{feet.BONES[b]}_{foot.side[0].upper()}"] for b in feet.LEG_BONES])
         blend = blend_weights(leg, own[box] & ~leg, zooms)
         shift = np.eye(4)
         shift[:3, 3] = [s.start for s in box]
         mirror = np.diag([-1.0, 1, 1, 1]) if foot.side == "left" else np.eye(4)
         world_from_vox = mirror @ lab_img.affine @ shift
-        lm = F.landmarks(foot)
+        lm = feet.landmarks(foot)
         # Which way the shin leaves the scan, in voxel units.
         axis = lm["lines"].get("tibia_axis", {}).get("direction")
         up_world = foot.r_leg.T @ np.asarray(axis, float) if axis is not None else foot.r_leg[2]

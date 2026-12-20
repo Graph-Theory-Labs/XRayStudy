@@ -74,7 +74,7 @@ outside the image or in the unusable area, and how many views each landmark was 
 - The 3D position of every landmark
 
 It fits the marks, weighted by confidence, with weak priors on standard positioning, a typical foot shape and joint movement. Error
-bars come from a Laplace approximation, or from re-solving with redrawn marks (`--mc 100`).
+bars come from a Laplace approximation and, by default, also from 100 re-solves with redrawn marks (`--mc 0` skips them).
 
 `bones-stage3 simulate` and `evaluate` test the solver on simulated landmarks. Without stage 1 output, they use a standard set of
 twelve films.
@@ -115,7 +115,7 @@ cross-correlation. This runs at three scales, from coarse to fine.
 | `full` | The same, plus every bone's position |
 | `conservative-free-size` | As `conservative`, plus overall size |
 
-Size is held by default, because a larger foot further from the detector casts the same shadow.
+Size is held by default, because a larger foot closer to the detector casts the same shadow.
 
 `data/fit/` holds `<side>_foot.glb`, a report in `<side>.json`, and overlays of real and simulated edges. `bones-fit validate` runs the
 held-out test.
@@ -127,11 +127,16 @@ Fractures traced on the X-rays can be cut into the fitted bones and shown in red
 | Field | Meaning |
 |---|---|
 | `id` | Any name that contains `mt5` or `talus`, the two bones supported |
-| `side`, `bone`, `label`, `confidence`, `part_of_bone` | Shown in the app |
+| `side`, `bone`, `label`, `part_of_bone` | Shown in the app |
+| `confidence`, `views.<image>.confidence` | `clear`, `probable`, `uncertain` or `not visible`, for the fracture and for one view |
+| `note` | Optional. A sentence shown with the fracture in the app |
 | `views.<image>.visible` | `true`, `false` or `"uncertain"` |
 | `views.<image>.center_px`, `uncertainty_mm` | The break's position, needed on two or more views |
-| `views.<image>.polyline_px` | The break's line, needed on two views for the 5th metatarsal |
+| `views.<image>.polyline_px` | The break's line, needed on two views for the 5th metatarsal. At least two of those views also need `mt5_tuberosity` marked in stage 2 |
 | `views.<image>.second_polyline_px`, `lines_meet_px` | A second break that meets the first. Optional |
+| `views.<image>.extent_px` | The size of a small break, as `{ "rx": 10, "ry": 6 }`. Optional |
+| `views.<image>.predicted_center_px`, `prediction_uncertainty_px` | Where the break should be on a view that doesn't show it, drawn as a dashed ring. Optional |
+| `location_3d.uncertainty_mm` | The radius of the dashed ring on views that don't give one. Optional |
 
 Run `bones-fit fractures` to export the models again without refitting. Breaks are drawn wider than they are, so that they can be seen.
 
@@ -147,12 +152,14 @@ If there is also a CT of the right ankle, `bones-fit ct-talus` replaces the fitt
   "talus_ras": [0.0, 0.0, 0.0],
   "label": "Name shown in the app",
   "where": "Part of the bone",
+  "confidence": "clear on the CT",
   "sites": [{ "key": "a", "ras": [0.0, 0.0, 0.0], "radius_mm": 5.0, "text": "what is broken here" }]
 }
 ```
 
-`talus_ras` is a point inside the talus, and each site is an area read as broken, both in scanner RAS millimeters. The series are
-averaged on a 0.3 mm grid, the talus is separated with a watershed, and its open gaps inside the sites are colored red.
+`talus_ras` is a point inside the talus, and each site is an area read as broken, both in scanner RAS millimeters. `confidence` is
+optional. The series are averaged on a 0.3 mm grid, the talus is separated with a watershed, and its open gaps inside the sites are
+colored red.
 
 ## Simulated films
 

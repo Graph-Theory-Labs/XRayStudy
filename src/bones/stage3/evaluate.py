@@ -12,25 +12,17 @@ from typing import Any
 
 import numpy as np
 
+from bones.align import rigid
 from bones.stage2.ingest import ingest
 from bones.stage3 import geometry as g
 from bones.stage3.model import Problem
 from bones.stage3.simulate import simulate, true_point_in_view
 
 
-def kabsch(src: np.ndarray, dst: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Rotation R and translation t minimizing |R src + t - dst|."""
-    cs, cd = src.mean(0), dst.mean(0)
-    u, _, vt = np.linalg.svd((src - cs).T @ (dst - cd))
-    dfix = np.diag([1, 1, np.sign(np.linalg.det(vt.T @ u.T))])
-    r = vt.T @ dfix @ u.T
-    return r, cd - r @ cs
-
-
 def compare(prob: Problem, theta: np.ndarray, names: list[str], sigma: np.ndarray, side_truth: dict[str, Any]) -> dict[str, list]:
     """Per-quantity (error, sigma) pairs for one solved side."""
     p = prob.unpack(theta)
-    d = dict(zip(names, prob.derived(theta).values()))
+    d = prob.derived(theta)
     s = dict(zip(names, sigma))
     out: dict[str, list] = {k: [] for k in ("view_angle", "beam_direction", "magnification_pct", "height_mm", "pair_angle", "motion", "point_mm", "point_axis")}
 
@@ -40,7 +32,7 @@ def compare(prob: Problem, theta: np.ndarray, names: list[str], sigma: np.ndarra
         if len(idx) >= 3:
             est = p["X"][idx]
             true = np.array([side_truth["points"][prob.point_ids[i]] for i in idx])
-            align[body] = kabsch(est, true)
+            align[body] = rigid(est, true)
             r, t = align[body]
             for i, e, tr in zip(idx, est, true):
                 err = r @ e + t - tr

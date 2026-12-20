@@ -1,5 +1,6 @@
-import type { FractureSite, FractureSiteView, Vec2 } from '../lib/fractureSites'
-import type { ImageInfo } from '../lib/types'
+import type { FractureSite, FractureSiteView } from '../lib/fractureSites'
+import type { ImageInfo, Vec2 } from '../lib/types'
+import { shortName } from '../lib/xrays'
 
 /** The 3D tab's fracture markers (COLORS.fracture in src/model/viewer.ts). */
 export const FRACTURE_RED = '#ff3b30'
@@ -11,9 +12,9 @@ export const FRACTURE_RED = '#ff3b30'
  * - predicted: not visible, only where the 3D placement says it should be;
  * - hidden: not visible, and no position to show.
  */
-export type FractureState = 'seen' | 'possible' | 'predicted' | 'hidden'
+type FractureState = 'seen' | 'possible' | 'predicted' | 'hidden'
 
-export function stateOf(v: FractureSiteView | undefined): FractureState | null {
+function stateOf(v: FractureSiteView | undefined): FractureState | null {
   if (!v) return null
   if (v.visible === true) return 'seen'
   if (v.visible === 'uncertain') return 'possible'
@@ -60,7 +61,7 @@ export interface FractureOnImage {
   shape: FractureShape
 }
 
-export const fractureTitle = (f: FractureSite) => (f.confidence === 'probable' ? `${f.label} (probable)` : f.label)
+const fractureTitle = (f: FractureSite) => (f.confidence === 'probable' ? `${f.label} (probable)` : f.label)
 
 /** The short note under the label on the X-ray. */
 function canvasNote(v: FractureSiteView, shape: FractureShape): string {
@@ -128,13 +129,13 @@ export function imageShowsFracture(sites: FractureSite[], name: string): 'seen' 
 }
 
 /** The X-rays a fracture is seen on, as short names, for the list. */
-export function seenOn(f: FractureSite, images: ImageInfo[], viewName: (im: ImageInfo) => string) {
+export function seenOn(f: FractureSite, images: ImageInfo[]) {
   const seen: string[] = []
   const possible: string[] = []
   for (const im of images) {
     const st = stateOf(f.views[im.name])
-    if (st === 'seen') seen.push(viewName(im))
-    else if (st === 'possible') possible.push(viewName(im))
+    if (st === 'seen') seen.push(shortName(im))
+    else if (st === 'possible') possible.push(shortName(im))
   }
   return { seen, possible }
 }

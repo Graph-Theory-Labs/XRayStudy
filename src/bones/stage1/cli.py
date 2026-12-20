@@ -22,13 +22,7 @@ from bones.stage1 import canonical
 from bones.stage1.body import separate
 from bones.stage1.field import detect_field
 from bones.stage1.header import read_header
-from bones.stage1.intensity import (
-    ASSUMED_LATITUDE_DECADES,
-    LN10,
-    BITS_RANGE,
-    consistency_check,
-    to_attenuation,
-)
+from bones.stage1.intensity import to_attenuation
 from bones.stage1.marker import detect_markers
 from bones.stage1.preview import contact_sheet, overlay
 
@@ -85,7 +79,6 @@ def process(scans: Path, out: Path) -> dict[str, Any]:
 
     records: list[dict[str, Any]] = []
     previews: list[Image.Image] = []
-    consistency_inputs: list[dict[str, Any]] = []
     for h in sorted(headers, key=lambda h: h["name"]):
         t0 = time.time()
         name = h["name"]
@@ -145,18 +138,6 @@ def process(scans: Path, out: Path) -> dict[str, Any]:
         )
         prev.save(out / "previews" / f"{name}.png")
         previews.append(prev)
-
-        latitude_scale = LN10 * (h["exposure"].get("l_value_candidate") or ASSUMED_LATITUDE_DECADES) / (
-            BITS_RANGE * (ga or 1.0)
-        )
-        p_rel_sum = float(np.nansum(attn[ab.body])) / attn_info["scale_nepers_per_unit"]
-        consistency_inputs.append(
-            {
-                "exam": h["exam"]["key"],
-                "integral_shared": p_rel_sum * attn_info["scale_nepers_per_unit"] * spacing**2,
-                "integral_latitude": p_rel_sum * latitude_scale * spacing**2,
-            }
-        )
 
         record = {
             "name": name,
@@ -241,7 +222,6 @@ def process(scans: Path, out: Path) -> dict[str, Any]:
             "markers_match_exams": not lat_problems,
             "marker_mismatches": lat_problems,
             "header_side_tag_mismatches": tag_problems,
-            "attenuation_consistency": consistency_check(consistency_inputs),
         },
         "images": records,
     }
@@ -258,7 +238,6 @@ def main(argv: list[str] | None = None) -> None:
     c = m["checks"]
     print(f"Wrote {len(m['images'])} images to {args.out}")
     print(f"Markers match exams: {c['markers_match_exams']}; side-tag mismatches: {c['header_side_tag_mismatches']}")
-    print(c["attenuation_consistency"]["summary"])
 
 
 if __name__ == "__main__":

@@ -1,17 +1,14 @@
 /**
- * Visual Verification, "Where each X-ray was taken from": the fitted foot in 3D with each of its
- * six X-rays placed around it as a small film, at the viewing angle stage 3 solved for it from
- * the landmarks, with an arrow for the beam. Tap a film for its angles and their uncertainty.
- *
- * Data: /api/camera-views (cameraViewsData.ts) and a thumbnail per X-ray; the foot is the same
- * fitted GLB and viewer as the 3D model tab.
+ * The fitted foot in 3D with each of its six X-rays placed around it as a small film, at the viewing
+ * angle stage 3 solved for it, with an arrow for the beam. Picking a film shows its angles.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three/webgpu'
 import { FootViewer } from '../model/viewer'
-import { type Side, viewLabel } from '../model/fitData'
-import { apiUrl } from '../lib/api'
-import { useCompact, useMediaQuery } from '../lib/useCompact'
+import { apiUrl, getJson, loadMessage } from '../lib/api'
+import type { Side } from '../lib/types'
+import { useMediaQuery } from '../lib/useCompact'
+import { imageFromHash, VIEW_WORDS, viewLabel } from '../lib/xrays'
 import { type CameraView, type CameraViews as CameraViewsDoc, offTextbookDeg } from './cameraViewsData'
 import { FILM_COLORS, FilmScene } from './filmScene'
 
@@ -22,13 +19,6 @@ const TEXTBOOK: Record<string, string> = {
   'ankle-ap': 'from the front of the ankle',
   'ankle-oblique': 'from the front, turned toward the outer side of the ankle',
   'ankle-lateral': 'from the inner side of the ankle',
-}
-const VIEW_WORD: Record<string, string> = { ap: 'front', oblique: 'angled', lateral: 'side' }
-
-/** #/verify/<image name> → that name. */
-function hashImage(): string | null {
-  const m = window.location.hash.match(/^#\/verify\/(.+)$/)
-  return m ? decodeURIComponent(m[1]) : null
 }
 
 const deg = (x: number) => `${Math.abs(x) < 0.05 ? '0' : x.toFixed(Math.abs(x) < 10 ? 1 : 0).replace('-', '−')}°`
@@ -44,11 +34,10 @@ export function CameraViews() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [doc, setDoc] = useState<CameraViewsDoc | null>(null)
-  const [side, setSide] = useState<Side>(() => (hashImage()?.startsWith('right-') ? 'right' : 'left'))
+  const [side, setSide] = useState<Side>(() => (imageFromHash()?.startsWith('right-') ? 'right' : 'left'))
   const [selected, setSelected] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const [built, setBuilt] = useState(0)
-  const compact = useCompact()
   const touch = useMediaQuery('(pointer: coarse)')
 
   const views: CameraView[] = doc?.sides[side] ?? []
@@ -65,16 +54,15 @@ export function CameraViews() {
 
   useEffect(() => {
     if (!near) return
-    fetch(apiUrl('camera-views'))
-      .then((r) => (r.ok ? (r.json() as Promise<CameraViewsDoc>) : Promise.reject(new Error(String(r.status)))))
+    getJson<CameraViewsDoc>('camera-views')
       .then(setDoc)
-      .catch(() => setError('The viewing angles aren’t available yet (stage 3 hasn’t been solved).'))
+      .catch((e: unknown) => setError(loadMessage(e, 'No viewing angles yet. Run: uv run bones-stage3 solve')))
   }, [near])
 
   // An X-ray named in the address (#/verify/<name>) is picked here too.
   useEffect(() => {
     const onHash = () => {
-      const name = hashImage()
+      const name = imageFromHash()
       if (!name) return
       if (name.startsWith('left-') || name.startsWith('right-')) setSide(name.startsWith('right-') ? 'right' : 'left')
       setSelected(name)
@@ -124,9 +112,9 @@ export function CameraViews() {
         setLoading(false)
         setBuilt((n) => n + 1)
       })
-      .catch(() => {
+      .catch((e: unknown) => {
         if (!alive) return
-        setError('No fitted model for this foot yet.')
+        setError(loadMessage(e, 'No fitted model for this foot yet. Run: uv run bones-fit run'))
         setLoading(false)
       })
     return () => {
@@ -238,7 +226,7 @@ export function CameraViews() {
   const hoverView = views.find((v) => v.name === hovered)
 
   return (
-    <div className={`camviews ${compact ? 'compact' : ''}`}>
+    <div className="camviews">
       <p className="camviews-caption">
         Each film shows the angle that X-ray was taken from, worked out from the landmarks.{' '}
         {touch ? 'Tap a film for details.' : 'Click a film for details.'}
@@ -263,7 +251,7 @@ export function CameraViews() {
               Reset view
             </button>
           </div>
-          <div className="canvas-wrap three camviews-canvas" ref={wrapRef}>
+          <div className="canvas-wrap camviews-canvas" ref={wrapRef}>
             <canvas ref={canvasRef} />
             {(loading || !near) && !error && <div className="overlay">Loading the X-ray angles…</div>}
             {error && <div className="overlay error">{error}</div>}
@@ -315,7 +303,7 @@ function Details({ view, onBack, onOpen }: { view: CameraView; onBack: () => voi
         <span className="swatch" style={{ background: FILM_COLORS[view.body] }} /> {viewLabel(view.name)}
       </h3>
       <p>
-        {foot ? 'A foot' : 'An ankle'} {VIEW_WORD[code] ?? code} view is taken {TEXTBOOK[view.viewKey] ?? 'at a standard angle'}. This one was
+        {foot ? 'A foot' : 'An ankle'} {VIEW_WORDS[code] ?? code} view is taken {TEXTBOOK[view.viewKey] ?? 'at a standard angle'}. This one was
         about <b>{deg(off)}</b> away from that.
       </p>
       <dl>
@@ -333,8 +321,7 @@ function Details({ view, onBack, onOpen }: { view: CameraView; onBack: () => voi
         </dd>
       </dl>
       <p className="muted small">
-        ± is one standard deviation, from how precisely the landmarks pin the angle down: the true angle is within it about two times
-        in three. The shaded cone around the arrow shows that range.
+        ± is one standard deviation, estimated from the landmarks. The shaded cone around the arrow shows that range.
       </p>
       <div className="camviews-actions">
         <a className="camviews-open" href={`#/verify/${encodeURIComponent(view.name)}`} onClick={onOpen}>

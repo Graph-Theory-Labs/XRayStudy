@@ -4,9 +4,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from bones.align import rigid
 from bones.stage2.ingest import ingest
 from bones.stage3 import geometry as g
-from bones.stage3.evaluate import compare, kabsch
+from bones.stage3.evaluate import compare
 from bones.stage3.model import Problem
 from bones.stage3.simulate import _clip_segment, simulate, standard_manifest
 
@@ -48,14 +49,17 @@ def test_projection_magnification():
     assert np.allclose(uv - c, x[0, :2] * sid / (sid - h))
 
 
-def test_clip_segment_and_kabsch():
+def test_clip_segment():
     out = _clip_segment(np.array([-10.0, 5.0]), np.array([30.0, 5.0]), np.zeros(2), np.full(2, 20.0))
     assert out is not None and np.allclose(out[0], [0, 5]) and np.allclose(out[1], [20, 5])
     assert _clip_segment(np.array([-5.0, -5.0]), np.array([-1.0, -1.0]), np.zeros(2), np.ones(2)) is None
+
+
+def test_rigid_recovers_rotation_and_shift():
     rng = np.random.default_rng(0)
     src = rng.normal(size=(6, 3))
     r_true = g.rot(np.array([0.2, -0.1, 0.4]))
-    r, t = kabsch(src, src @ r_true.T + [1, 2, 3])
+    r, t = rigid(src, src @ r_true.T + [1, 2, 3])
     assert np.allclose(r, r_true) and np.allclose(t, [1, 2, 3])
 
 

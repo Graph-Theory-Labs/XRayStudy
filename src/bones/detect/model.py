@@ -6,7 +6,7 @@ of the standard views it is (known from the film's header).
 
 Output per landmark: a map over the image whose softmax is "where is this landmark", and one
 number for "is it in the picture at all". The map's peak is the position and its spread is the
-uncertainty, which stage 3 can use as the mark's sigma.
+uncertainty, which decides the mark's confidence grade.
 """
 
 from __future__ import annotations

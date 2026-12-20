@@ -1,74 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ImageCanvas } from '../annotate/ImageCanvas'
-import { apiUrl, fetchImages, loadImage } from '../lib/api'
-import type { Catalog, ImageInfo, RawImage } from '../lib/types'
+import { fetchImages, getJson, loadImage, loadMessage } from '../lib/api'
+import { autoWindow } from '../lib/autoWindow'
+import type { ImageInfo, RawImage } from '../lib/types'
 import { useCompact } from '../lib/useCompact'
-import { type FitReport, getJson } from '../model/fitData'
+import { cap, imageFromHash, shortName, VIEW_NAMES } from '../lib/xrays'
+import type { FitReport } from '../model/fitData'
 import { type FitStage, loadOverlay, MODEL_GREEN, type OverlayLayer } from './overlays'
 
 /**
  * The model on each X-ray: the fit's simulated X-ray of the model, from each shot's solved camera,
  * drawn in green over the real X-ray. Before fitting (the average atlas foot placed by the landmarks)
- * or after (the fitted model), or off. View only, like the Landmarks tab.
+ * or after (the fitted model), or off.
  */
 
 type Stage = 'off' | FitStage
 
-const VIEW_NAMES: Record<string, string> = { ap: 'Front (AP)', oblique: 'Angled (oblique)', lateral: 'Side (lateral)' }
 const STAGES: { key: Stage; label: string }[] = [
   { key: 'off', label: 'X-ray only' },
   { key: 'before', label: 'Before fit' },
   { key: 'after', label: 'After fit' },
 ]
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const shortName = (im: ImageInfo) => `${cap(im.side)} ${im.part} · ${VIEW_NAMES[im.view]}`
-
-// ImageCanvas draws landmarks from a catalog; this view shows none.
-const NO_LANDMARKS: Catalog = {
-  version: 1,
-  confidence_levels: {
-    sure: { sigma_mm: 1, label: '', hint: '' },
-    approx: { sigma_mm: 1, label: '', hint: '' },
-    guess: { sigma_mm: 1, label: '', hint: '' },
-  },
-  views: [],
-  rigid_groups: {},
-  points: [],
-  lines: [],
-}
-const ignore = () => undefined
-
-/** Contrast from the X-ray's own values, as on the Landmarks tab. */
-function autoWindow(img: RawImage): [number, number] {
-  const hist = new Uint32Array(4096)
-  let n = 0
-  for (let i = 0; i < img.pixels.length; i += 3) {
-    if (img.labels[i] === 0) continue
-    hist[img.pixels[i] & 4095]++
-    n++
-  }
-  const pick = (q: number) => {
-    let acc = 0
-    for (let v = 0; v < 4096; v++) {
-      acc += hist[v]
-      if (acc >= q * n) return v
-    }
-    return 4095
-  }
-  return [pick(0.005), pick(0.995)]
-}
-
-/** The X-ray named by #/verify/<image name>, if any. */
-function imageFromHash(): string | null {
-  const m = window.location.hash.match(/^#\/verify\/([^/]+)$/)
-  if (!m) return null
-  try {
-    return decodeURIComponent(m[1])
-  } catch {
-    return null
-  }
-}
-
 type Scores = Record<string, { before: number; after: number }>
 
 export function FitOverlays() {
@@ -93,9 +45,9 @@ export function FitOverlays() {
         const i = imgs.findIndex((im) => im.name === want)
         if (i >= 0) setCurrent(i)
       })
-      .catch((e: unknown) => setLoadError(String(e)))
+      .catch((e: unknown) => setLoadError(loadMessage(e, 'No X-rays yet. Run: uv run bones-stage1')))
     // Optional: the edge-match numbers from each side's fit report.
-    Promise.all(['left', 'right'].map((side) => getJson<FitReport>(apiUrl(`fit/${side}.json`)).catch(() => null))).then(
+    Promise.all(['left', 'right'].map((side) => getJson<FitReport>(`fit/${side}.json`).catch(() => null))).then(
       (reports) => {
         const out: Scores = {}
         for (const r of reports) for (const v of r?.views ?? []) out[v.name] = { before: v.correlation_before, after: v.correlation_after }
@@ -124,9 +76,9 @@ export function FitOverlays() {
       .then((img) => {
         if (!alive) return
         setRaw({ name: info.name, img })
-        setWindows((w) => (w[info.name] ? w : { ...w, [info.name]: autoWindow(img) }))
+        setWindows((w) => (w[info.name] ? w : { ...w, [info.name]: autoWindow(img.pixels, img.labels) }))
       })
-      .catch((e: unknown) => setLoadError(String(e)))
+      .catch((e: unknown) => setLoadError(loadMessage(e, `The X-ray ${info.name} is missing.`)))
     setLayers(null)
     Promise.allSettled([loadOverlay(info, 'before'), loadOverlay(info, 'after')]).then(([b, a]) => {
       if (!alive) return
@@ -135,7 +87,7 @@ export function FitOverlays() {
         name: info.name,
         before: b.status === 'fulfilled' ? b.value : undefined,
         after: a.status === 'fulfilled' ? a.value : undefined,
-        error: failed ? String(failed.reason) : undefined,
+        error: failed ? loadMessage(failed.reason, 'No fitted model for this X-ray yet. Run: uv run bones-fit run') : undefined,
       })
     })
     // Fetch the next X-ray in the background.
@@ -187,7 +139,7 @@ export function FitOverlays() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (loadError) return <div className="error vo-msg">Couldn't load the X-rays: {loadError}</div>
+  if (loadError) return <div className="error vo-msg">{loadError}</div>
   if (!info) return <div className="loading vo-msg">Loading…</div>
 
   const win = windows[info.name]
@@ -200,20 +152,9 @@ export function FitOverlays() {
       <ImageCanvas
         image={raw.img}
         info={info}
-        marks={undefined}
-        catalog={NO_LANDMARKS}
-        selected={null}
         windowRange={win}
-        dimUnusable={false}
         fitToken={fitToken}
-        fractures={[]}
-        showFractures={false}
-        selectedFractureId={null}
-        focus={null}
         underlay={underlay}
-        onSelectMark={ignore}
-        onSelectFracture={ignore}
-        onHover={ignore}
       />
     ) : (
       <div className="canvas-wrap loading">Loading X-ray…</div>
@@ -239,7 +180,7 @@ export function FitOverlays() {
   const status = (
     <p className="vo-status">
       {layers?.error ? (
-        <span className="error-text">Couldn't load the model for this X-ray: {layers.error}</span>
+        <span className="error-text">{layers.error}</span>
       ) : stage !== 'off' && !layer ? (
         <span className="muted">Loading the model…</span>
       ) : score ? (
@@ -255,12 +196,9 @@ export function FitOverlays() {
   const notes = (
     <ul className="vo-notes">
       <li>
-        The green is the fit's own picture: the model's bones, X-rayed from the camera position solved for this shot, filtered to
-        their edges, at the 2 mm detail the fit works in, so it looks soft close up.
+        The toes aren't drawn, because the fit leaves them out, and the shin bones end where the CT atlas stops. Fainter green is
+        outside the area the fit compares.
       </li>
-      <li>The toes aren't drawn. They curl differently in every shot, so the fit leaves them out.</li>
-      <li>The shin bones end just above the ankle, where the CT atlas stops.</li>
-      <li>Fainter green is outside the area the fit compares: near the skin outline, the toes and the upper leg.</li>
       {compact ? (
         <li>Pinch to zoom and drag to move around. Double-tap to zoom in on a spot, and again to see the whole X-ray.</li>
       ) : (
